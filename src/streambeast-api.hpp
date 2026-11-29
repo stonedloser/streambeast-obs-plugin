@@ -42,8 +42,7 @@ public:
 	explicit StreamBeastApiClient(QObject *parent = nullptr);
 	~StreamBeastApiClient() override;
 
-	void configure(bool enabled, const QString &baseUrl, const QString &streamKey,
-		       int pollIntervalMs);
+	void configure(bool enabled, const QString &baseUrl, const QString &streamKey, int pollIntervalMs);
 	void pollNow(bool isManualTest = false);
 	void stop();
 

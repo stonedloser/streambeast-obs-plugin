@@ -22,24 +22,19 @@ using namespace streambeast;
 
 static void test_url_and_key_extraction()
 {
-	assert(isStreamBeastSrtUrl(
-		"srt://srt.streambeast.app:8890?streamid=read:AbCdEf1234567890"));
+	assert(isStreamBeastSrtUrl("srt://srt.streambeast.app:8890?streamid=read:AbCdEf1234567890"));
 	assert(isStreamBeastSrtUrl("SRT://srt.streambeast.app:8890?streamid=read:TestKey1234"));
 	assert(isStreamBeastSrtUrl("srt://example.com:8890?streamid=read:TestKey1234"));
 	assert(!isStreamBeastSrtUrl("rtmp://live.twitch.tv/app/live_12345"));
 	assert(!isStreamBeastSrtUrl("C:/Videos/sample.mp4"));
 
-	assert(extractStreamBeastKey(
-		       "srt://srt.streambeast.app:8890?streamid=read:AbCdEf1234567890") ==
+	assert(extractStreamBeastKey("srt://srt.streambeast.app:8890?streamid=read:AbCdEf1234567890") ==
 	       "AbCdEf1234567890");
 	assert(extractStreamBeastKey(
 		       "srt://srt.streambeast.app:8890?latency=200000&streamid=read%3AMyKey987654&mode=caller") ==
 	       "MyKey987654");
-	assert(extractStreamBeastKey(
-		       "srt://srt.streambeast.app:8890?streamid=publish:PubKey123456") ==
-	       "PubKey123456");
-	assert(extractStreamBeastKey(
-		       "srt://srt.streambeast.app:8890?streamid=read:bridge/NestedKey123") ==
+	assert(extractStreamBeastKey("srt://srt.streambeast.app:8890?streamid=publish:PubKey123456") == "PubKey123456");
+	assert(extractStreamBeastKey("srt://srt.streambeast.app:8890?streamid=read:bridge/NestedKey123") ==
 	       "NestedKey123");
 	assert(extractStreamBeastKey("BareStreamKey123456") == "BareStreamKey123456");
 	assert(extractStreamBeastKey("read:BareStreamKey123456") == "BareStreamKey123456");
@@ -56,18 +51,15 @@ static void test_srt_ingest_regions()
 	assert(std::string(findSrtIngestRegion("us-east").host) == "ny.streambeast.app");
 	assert(std::string(findSrtIngestRegion("NY.streambeast.app").id) == "us-east");
 	assert(std::string(findSrtIngestRegion("bogus").id) == "us-central");
-	assert(std::string(detectSrtIngestRegionFromUrl(
-				   "srt://ny.streambeast.app:8890?streamid=read:Key12345678")
-				   .id) == "us-east");
-	assert(std::string(detectSrtIngestRegionFromUrl("srt://srt.streambeast.app:8890").id) ==
-	       "us-central");
+	assert(std::string(
+		       detectSrtIngestRegionFromUrl("srt://ny.streambeast.app:8890?streamid=read:Key12345678").id) ==
+	       "us-east");
+	assert(std::string(detectSrtIngestRegionFromUrl("srt://srt.streambeast.app:8890").id) == "us-central");
 
 	const auto east = findSrtIngestRegion("us-east");
 	assert(buildSrtServerUrl(east) == "srt://ny.streambeast.app:8890");
-	assert(buildSrtReadUrl(east, "Key12345678") ==
-	       "srt://ny.streambeast.app:8890?streamid=read:Key12345678");
-	assert(buildSrtPublishUrl(east, "Key12345678") ==
-	       "srt://ny.streambeast.app:8890?streamid=publish:Key12345678");
+	assert(buildSrtReadUrl(east, "Key12345678") == "srt://ny.streambeast.app:8890?streamid=read:Key12345678");
+	assert(buildSrtPublishUrl(east, "Key12345678") == "srt://ny.streambeast.app:8890?streamid=publish:Key12345678");
 	assert(buildSrtReadUrl(east, "") == "srt://ny.streambeast.app:8890");
 }
 
@@ -358,10 +350,10 @@ static void test_obs_remote_token_and_sse()
 {
 	const std::string sampleToken = "a1b2c3d4e5f60718293a4b5c6d7e8f901122334455667788";
 	assert(extractObsRemoteToken(sampleToken) == sampleToken);
-	assert(extractObsRemoteToken("  https://streambeast.app/overlay/obs-remote?token=" +
-				     sampleToken + "  ") == sampleToken);
-	assert(extractObsRemoteToken("https://streambeast.app/overlay/obs-remote?foo=1&token=" +
-				     sampleToken + "#hash") == sampleToken);
+	assert(extractObsRemoteToken("  https://streambeast.app/overlay/obs-remote?token=" + sampleToken + "  ") ==
+	       sampleToken);
+	assert(extractObsRemoteToken("https://streambeast.app/overlay/obs-remote?foo=1&token=" + sampleToken +
+				     "#hash") == sampleToken);
 	assert(extractObsRemoteToken("too_short").empty());
 
 	// Incremental SSE parsing across chunk boundaries
@@ -373,8 +365,7 @@ static void test_obs_remote_token_and_sse()
 	assert(ev1[0].event == "ready");
 	assert(ev1[0].data == "{\"ok\":true}");
 
-	auto ev2 = parser.feed(
-		"mand\r\ndata: {\"requestType\":\"StartStream\",\"requestData\":{}}\r\n\r\n");
+	auto ev2 = parser.feed("mand\r\ndata: {\"requestType\":\"StartStream\",\"requestData\":{}}\r\n\r\n");
 	assert(ev2.size() == 1);
 	assert(ev2[0].event == "obs_command");
 	assert(ev2[0].data == "{\"requestType\":\"StartStream\",\"requestData\":{}}");
@@ -383,9 +374,8 @@ static void test_obs_remote_token_and_sse()
 static void test_oauth_callback_http_parser()
 {
 	// Valid callback with code and state
-	auto ok = parseOAuthCallbackHttpRequest(
-		"GET /callback?code=abc123def456&state=0123456789abcdef HTTP/1.1\r\n"
-		"Host: 127.0.0.1:54321\r\n\r\n");
+	auto ok = parseOAuthCallbackHttpRequest("GET /callback?code=abc123def456&state=0123456789abcdef HTTP/1.1\r\n"
+						"Host: 127.0.0.1:54321\r\n\r\n");
 	assert(ok.isCallbackPath);
 	assert(ok.code == "abc123def456");
 	assert(ok.state == "0123456789abcdef");

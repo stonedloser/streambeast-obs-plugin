@@ -113,8 +113,7 @@ bool isStreamBeastSrtUrl(const std::string &input)
 		return false;
 	if (lower.find("streambeast.app") != std::string::npos)
 		return true;
-	return lower.find("streamid=read:") != std::string::npos ||
-	       lower.find("streamid=read%3a") != std::string::npos;
+	return lower.find("streamid=read:") != std::string::npos || lower.find("streamid=read%3a") != std::string::npos;
 }
 
 const std::vector<SrtIngestRegion> &srtIngestRegions()
@@ -159,14 +158,12 @@ std::string buildSrtServerUrl(const SrtIngestRegion &region)
 
 std::string buildSrtReadUrl(const SrtIngestRegion &region, const std::string &key)
 {
-	return key.empty() ? buildSrtServerUrl(region)
-			   : buildSrtServerUrl(region) + "?streamid=read:" + key;
+	return key.empty() ? buildSrtServerUrl(region) : buildSrtServerUrl(region) + "?streamid=read:" + key;
 }
 
 std::string buildSrtPublishUrl(const SrtIngestRegion &region, const std::string &key)
 {
-	return key.empty() ? buildSrtServerUrl(region)
-			   : buildSrtServerUrl(region) + "?streamid=publish:" + key;
+	return key.empty() ? buildSrtServerUrl(region) : buildSrtServerUrl(region) + "?streamid=publish:" + key;
 }
 
 std::string extractStreamBeastKey(const std::string &input)
@@ -261,9 +258,8 @@ bool SrtSwitcherEngine::isManagedScene(const std::string &sceneName, const Switc
 	return false;
 }
 
-SrtSwitcherEngine::EffectiveFeed
-SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig &cfg,
-				bool &outNeedsRestart) const
+SrtSwitcherEngine::EffectiveFeed SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig &cfg,
+								 bool &outNeedsRestart) const
 {
 	outNeedsRestart = false;
 
@@ -272,12 +268,9 @@ SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig
 		return EffectiveFeed::Unconfigured;
 	}
 
-	const bool onLive = !cfg.liveSceneName.empty() &&
-			    snap.currentSceneName == cfg.liveSceneName;
-	const bool onFallback = !cfg.fallbackSceneName.empty() &&
-				snap.currentSceneName == cfg.fallbackSceneName;
-	const bool onLowBitrate = !cfg.lowBitrateSceneName.empty() &&
-				  snap.currentSceneName == cfg.lowBitrateSceneName;
+	const bool onLive = !cfg.liveSceneName.empty() && snap.currentSceneName == cfg.liveSceneName;
+	const bool onFallback = !cfg.fallbackSceneName.empty() && snap.currentSceneName == cfg.fallbackSceneName;
+	const bool onLowBitrate = !cfg.lowBitrateSceneName.empty() && snap.currentSceneName == cfg.lowBitrateSceneName;
 	const bool hasLowBitrateScene = !cfg.lowBitrateSceneName.empty() && cfg.lowBitrateKbps > 0;
 
 	auto isLowBitrateFromApi = [&]() -> bool {
@@ -288,8 +281,7 @@ SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig
 		if (onLowBitrate) {
 			// Hysteresis band: stay degraded until bitrate exceeds threshold + hysteresis
 			if (snap.apiBitrateKbps > 0 &&
-			    snap.apiBitrateKbps <
-				    (cfg.lowBitrateKbps + cfg.lowBitrateRecoverHysteresisKbps)) {
+			    snap.apiBitrateKbps < (cfg.lowBitrateKbps + cfg.lowBitrateRecoverHysteresisKbps)) {
 				return true;
 			}
 			return false;
@@ -300,8 +292,7 @@ SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig
 	// 1. Server API says publisher is offline -> feed is down immediately
 	if (apiFresh && !snap.apiIsLive) {
 		if (snap.mediaSourceFound &&
-		    (snap.localMediaHealth == MediaHealth::Error ||
-		     snap.localMediaHealth == MediaHealth::Stalled)) {
+		    (snap.localMediaHealth == MediaHealth::Error || snap.localMediaHealth == MediaHealth::Stalled)) {
 			outNeedsRestart = true;
 		}
 		return EffectiveFeed::Down;
@@ -312,21 +303,18 @@ SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig
 		// Special case: OBS Media Source closed while sitting on Fallback or another
 		// non-Live scene (e.g., user has "Close file when inactive" enabled on the Media Source)
 		if ((onFallback || (!onLive && !onLowBitrate)) && snap.mediaSourceFound &&
-		    (snap.localMediaHealth == MediaHealth::Offline ||
-		     snap.localMediaHealth == MediaHealth::Error ||
+		    (snap.localMediaHealth == MediaHealth::Offline || snap.localMediaHealth == MediaHealth::Error ||
 		     snap.localMediaHealth == MediaHealth::Opening)) {
 			if (snap.apiQuality == "stalled") {
 				return EffectiveFeed::Down;
 			}
 			outNeedsRestart = (snap.localMediaHealth != MediaHealth::Opening);
-			return isLowBitrateFromApi() ? EffectiveFeed::LowBitrate
-						     : EffectiveFeed::Healthy;
+			return isLowBitrateFromApi() ? EffectiveFeed::LowBitrate : EffectiveFeed::Healthy;
 		}
 
 		// If Media Source is actively stuck/stalled/errored while on Live/LowBitrate
 		if (snap.mediaSourceFound &&
-		    (snap.localMediaHealth == MediaHealth::Stalled ||
-		     snap.localMediaHealth == MediaHealth::Error ||
+		    (snap.localMediaHealth == MediaHealth::Stalled || snap.localMediaHealth == MediaHealth::Error ||
 		     snap.localMediaHealth == MediaHealth::Offline)) {
 			outNeedsRestart = true;
 			return EffectiveFeed::Down;
@@ -358,12 +346,11 @@ SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig
 }
 
 void SrtSwitcherEngine::maybeRequestRestart(const SignalSnapshot &snap, const SwitcherConfig &cfg,
-					      SwitcherDecision &decision)
+					    SwitcherDecision &decision)
 {
 	if (!cfg.autoRestartMediaSource || !snap.mediaSourceFound)
 		return;
-	if (lastRestartAttemptMs_ < 0 ||
-	    (snap.nowMs - lastRestartAttemptMs_) >= cfg.mediaRestartCooldownMs) {
+	if (lastRestartAttemptMs_ < 0 || (snap.nowMs - lastRestartAttemptMs_) >= cfg.mediaRestartCooldownMs) {
 		decision.requestMediaRestart = true;
 		lastRestartAttemptMs_ = snap.nowMs;
 	}
@@ -372,8 +359,7 @@ void SrtSwitcherEngine::maybeRequestRestart(const SignalSnapshot &snap, const Sw
 SwitcherDecision SrtSwitcherEngine::evaluateReturnFromFallback(
 	const SignalSnapshot &snap, const SwitcherConfig &cfg, TargetSceneRole targetRole,
 	const std::string &targetScene, bool needsRestart, const std::string &targetBadge,
-	const std::string &recoveredSummary, const std::string &returningPrefix,
-	const std::string &manualSummary)
+	const std::string &recoveredSummary, const std::string &returningPrefix, const std::string &manualSummary)
 {
 	SwitcherDecision decision;
 	if (!cfg.autoReturnToLive) {
@@ -399,14 +385,12 @@ SwitcherDecision SrtSwitcherEngine::evaluateReturnFromFallback(
 	} else {
 		decision.desiredRole = TargetSceneRole::Fallback;
 		decision.healthBadge = "RECOVERING";
-		decision.statusSummary =
-			returningPrefix + formatRemainingSec(cfg.recoverDelayMs - elapsed);
+		decision.statusSummary = returningPrefix + formatRemainingSec(cfg.recoverDelayMs - elapsed);
 	}
 	return decision;
 }
 
-SwitcherDecision SrtSwitcherEngine::evaluateDown(const SignalSnapshot &snap,
-						 const SwitcherConfig &cfg, bool onFallback,
+SwitcherDecision SrtSwitcherEngine::evaluateDown(const SignalSnapshot &snap, const SwitcherConfig &cfg, bool onFallback,
 						 bool onLowBitrate, bool needsRestart)
 {
 	SwitcherDecision decision;
@@ -436,26 +420,23 @@ SwitcherDecision SrtSwitcherEngine::evaluateDown(const SignalSnapshot &snap,
 		decision.healthBadge = "OFFLINE";
 		decision.statusSummary = "SRT dropped — switching to Fallback";
 	} else {
-		decision.desiredRole =
-			onLowBitrate ? TargetSceneRole::LowBitrate : TargetSceneRole::Live;
+		decision.desiredRole = onLowBitrate ? TargetSceneRole::LowBitrate : TargetSceneRole::Live;
 		decision.healthBadge = "DROPPING";
-		decision.statusSummary = "SRT signal lost — switching in " +
-					 formatRemainingSec(cfg.dropDelayMs - elapsed);
+		decision.statusSummary =
+			"SRT signal lost — switching in " + formatRemainingSec(cfg.dropDelayMs - elapsed);
 	}
 	return decision;
 }
 
-SwitcherDecision SrtSwitcherEngine::evaluateLowBitrate(const SignalSnapshot &snap,
-						       const SwitcherConfig &cfg, bool onFallback,
-						       bool onLowBitrate, bool needsRestart)
+SwitcherDecision SrtSwitcherEngine::evaluateLowBitrate(const SignalSnapshot &snap, const SwitcherConfig &cfg,
+						       bool onFallback, bool onLowBitrate, bool needsRestart)
 {
 	downSinceMs_ = -1;
 	lowBitrateRecoverSinceMs_ = -1;
 
 	if (onFallback) {
-		return evaluateReturnFromFallback(snap, cfg, TargetSceneRole::LowBitrate,
-						  cfg.lowBitrateSceneName, needsRestart, "DEGRADED",
-						  "SRT recovered (low bitrate) — switching",
+		return evaluateReturnFromFallback(snap, cfg, TargetSceneRole::LowBitrate, cfg.lowBitrateSceneName,
+						  needsRestart, "DEGRADED", "SRT recovered (low bitrate) — switching",
 						  "SRT live (low bitrate) — returning in ",
 						  "SRT live (low bitrate) — manual return");
 	}
@@ -467,8 +448,7 @@ SwitcherDecision SrtSwitcherEngine::evaluateLowBitrate(const SignalSnapshot &sna
 		decision.desiredRole = TargetSceneRole::LowBitrate;
 		decision.healthBadge = "DEGRADED";
 		if (snap.apiBitrateKbps > 0) {
-			decision.statusSummary = "Low bitrate (" +
-						 std::to_string(snap.apiBitrateKbps) + " kbps)";
+			decision.statusSummary = "Low bitrate (" + std::to_string(snap.apiBitrateKbps) + " kbps)";
 		} else {
 			decision.statusSummary = "Low bitrate / stalled signal";
 		}
@@ -487,27 +467,23 @@ SwitcherDecision SrtSwitcherEngine::evaluateLowBitrate(const SignalSnapshot &sna
 	} else {
 		decision.desiredRole = TargetSceneRole::Live;
 		decision.healthBadge = "DEGRADED";
-		decision.statusSummary = "Low bitrate — warning scene in " +
-					 formatRemainingSec(cfg.lowBitrateDelayMs - elapsed);
+		decision.statusSummary =
+			"Low bitrate — warning scene in " + formatRemainingSec(cfg.lowBitrateDelayMs - elapsed);
 	}
 	return decision;
 }
 
-SwitcherDecision SrtSwitcherEngine::evaluateHealthy(const SignalSnapshot &snap,
-						    const SwitcherConfig &cfg, bool onFallback,
-						    bool onLowBitrate, bool onLive,
-						    bool needsRestart)
+SwitcherDecision SrtSwitcherEngine::evaluateHealthy(const SignalSnapshot &snap, const SwitcherConfig &cfg,
+						    bool onFallback, bool onLowBitrate, bool onLive, bool needsRestart)
 {
 	downSinceMs_ = -1;
 	lowBitrateSinceMs_ = -1;
 
 	if (onFallback) {
 		lowBitrateRecoverSinceMs_ = -1;
-		return evaluateReturnFromFallback(snap, cfg, TargetSceneRole::Live,
-						  cfg.liveSceneName, needsRestart, "LIVE",
-						  "SRT recovered — switching to Live",
-						  "SRT recovered — returning in ",
-						  "SRT is back live (manual return)");
+		return evaluateReturnFromFallback(snap, cfg, TargetSceneRole::Live, cfg.liveSceneName, needsRestart,
+						  "LIVE", "SRT recovered — switching to Live",
+						  "SRT recovered — returning in ", "SRT is back live (manual return)");
 	}
 
 	SwitcherDecision decision;
@@ -526,8 +502,8 @@ SwitcherDecision SrtSwitcherEngine::evaluateHealthy(const SignalSnapshot &snap,
 		} else {
 			decision.desiredRole = TargetSceneRole::LowBitrate;
 			decision.healthBadge = "RECOVERING";
-			decision.statusSummary = "Bitrate recovering — Live in " +
-						 formatRemainingSec(cfg.recoverDelayMs - elapsed);
+			decision.statusSummary =
+				"Bitrate recovering — Live in " + formatRemainingSec(cfg.recoverDelayMs - elapsed);
 		}
 		return decision;
 	}
@@ -547,8 +523,7 @@ SwitcherDecision SrtSwitcherEngine::evaluateHealthy(const SignalSnapshot &snap,
 	decision.desiredRole = TargetSceneRole::Live;
 	decision.healthBadge = "LIVE";
 	if (snap.apiConfigured && snap.apiReachable && snap.apiBitrateKbps > 0) {
-		decision.statusSummary =
-			"SRT Live (" + std::to_string(snap.apiBitrateKbps) + " kbps)";
+		decision.statusSummary = "SRT Live (" + std::to_string(snap.apiBitrateKbps) + " kbps)";
 	} else {
 		decision.statusSummary = "SRT Live";
 	}
@@ -583,11 +558,9 @@ SwitcherDecision SrtSwitcherEngine::evaluate(const SignalSnapshot &snap, const S
 	bool needsRestart = false;
 	const EffectiveFeed feed = classifyFeed(snap, cfg, needsRestart);
 	const bool onFallback = snap.currentSceneName == cfg.fallbackSceneName;
-	const bool onLowBitrate = !cfg.lowBitrateSceneName.empty() &&
-				  snap.currentSceneName == cfg.lowBitrateSceneName;
+	const bool onLowBitrate = !cfg.lowBitrateSceneName.empty() && snap.currentSceneName == cfg.lowBitrateSceneName;
 	const bool onLive = snap.currentSceneName == cfg.liveSceneName;
-	const bool feedIsLive =
-		(feed == EffectiveFeed::Healthy || feed == EffectiveFeed::LowBitrate);
+	const bool feedIsLive = (feed == EffectiveFeed::Healthy || feed == EffectiveFeed::LowBitrate);
 
 	if (!feedIsLive) {
 		wasFeedLive_ = false;
@@ -610,14 +583,13 @@ SwitcherDecision SrtSwitcherEngine::evaluate(const SignalSnapshot &snap, const S
 				healthySinceMs_ = snap.nowMs;
 			}
 			const int64_t elapsed = snap.nowMs - healthySinceMs_;
-			const bool toLowBitrate = (feed == EffectiveFeed::LowBitrate &&
-						   !cfg.lowBitrateSceneName.empty());
+			const bool toLowBitrate =
+				(feed == EffectiveFeed::LowBitrate && !cfg.lowBitrateSceneName.empty());
 			if (elapsed >= cfg.recoverDelayMs) {
 				pendingAutoStartSwitch_ = false;
 				decision.desiredRole = toLowBitrate ? TargetSceneRole::LowBitrate
 								    : TargetSceneRole::Live;
-				decision.switchToSceneName = toLowBitrate ? cfg.lowBitrateSceneName
-									  : cfg.liveSceneName;
+				decision.switchToSceneName = toLowBitrate ? cfg.lowBitrateSceneName : cfg.liveSceneName;
 				if (needsRestart) {
 					maybeRequestRestart(snap, cfg, decision);
 				}
@@ -626,9 +598,8 @@ SwitcherDecision SrtSwitcherEngine::evaluate(const SignalSnapshot &snap, const S
 			} else {
 				decision.desiredRole = TargetSceneRole::None;
 				decision.healthBadge = "RECOVERING";
-				decision.statusSummary =
-					"SRT went live — switching to Live in " +
-					formatRemainingSec(cfg.recoverDelayMs - elapsed);
+				decision.statusSummary = "SRT went live — switching to Live in " +
+							 formatRemainingSec(cfg.recoverDelayMs - elapsed);
 			}
 			return decision;
 		}

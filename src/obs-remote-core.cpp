@@ -127,8 +127,7 @@ OAuthCallbackParams parseOAuthCallbackHttpRequest(const std::string &httpRequest
 {
 	OAuthCallbackParams result;
 	size_t lineEnd = httpRequest.find('\n');
-	std::string firstLine =
-		(lineEnd != std::string::npos) ? httpRequest.substr(0, lineEnd) : httpRequest;
+	std::string firstLine = (lineEnd != std::string::npos) ? httpRequest.substr(0, lineEnd) : httpRequest;
 	if (!firstLine.empty() && firstLine.back() == '\r') {
 		firstLine.pop_back();
 	}

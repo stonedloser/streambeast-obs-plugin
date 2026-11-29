@@ -136,12 +136,11 @@ void StreamBeastAuthClient::startLogin(const QString &baseUrl)
 	redirectUri_ = QStringLiteral("http://127.0.0.1:%1/callback").arg(port);
 	expectedState_ = QString::fromLatin1(generateRandomBytes(16).toHex());
 	codeVerifier_ = QString::fromLatin1(
-		generateRandomBytes(32).toBase64(QByteArray::Base64UrlEncoding |
-						 QByteArray::OmitTrailingEquals));
+		generateRandomBytes(32).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
 
-	const QString codeChallenge = QString::fromLatin1(
-		QCryptographicHash::hash(codeVerifier_.toUtf8(), QCryptographicHash::Sha256)
-			.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+	const QString codeChallenge =
+		QString::fromLatin1(QCryptographicHash::hash(codeVerifier_.toUtf8(), QCryptographicHash::Sha256)
+					    .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
 
 	QUrl authUrl(baseUrl_ + QStringLiteral("/auth/obs-plugin"));
 	QUrlQuery query;
@@ -206,41 +205,39 @@ void StreamBeastAuthClient::onNewConnection()
 	}
 }
 
-void StreamBeastAuthClient::sendHttpHtml(QTcpSocket *socket, int statusCode,
-					 const QString &statusText, const QString &title,
-					 const QString &message, bool isSuccess)
+void StreamBeastAuthClient::sendHttpHtml(QTcpSocket *socket, int statusCode, const QString &statusText,
+					 const QString &title, const QString &message, bool isSuccess)
 {
 	const QString accent = isSuccess ? QStringLiteral("#53fc18") : QStringLiteral("#ef4444");
-	const QString html = QStringLiteral(
-		"<!doctype html><html><head><meta charset=\"utf-8\">"
-		"<title>%1 - StreamBeast</title>"
-		"<style>"
-		"body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
-		"background:#0C0C0E;color:#FAFAFA;font-family:system-ui,-apple-system,sans-serif;}"
-		".card{max-width:420px;padding:32px;border-radius:20px;background:#18181B;"
-		"border:1px solid rgba(255,255,255,0.1);text-align:center;"
-		"box-shadow:0 20px 50px rgba(0,0,0,0.5);}"
-		".dot{width:14px;height:14px;border-radius:50%;background:%2;display:inline-block;"
-		"margin-bottom:12px;}"
-		"h1{margin:0 0 10px;font-size:20px;}"
-		"p{margin:0;color:#A1A1AA;font-size:14px;line-height:1.5;}"
-		"</style></head><body><div class=\"card\">"
-		"<div class=\"dot\"></div><h1>%1</h1><p>%3</p>"
-		"</div></body></html>")
-				     .arg(htmlEscape(title), accent, htmlEscape(message));
+	const QString html =
+		QStringLiteral("<!doctype html><html><head><meta charset=\"utf-8\">"
+			       "<title>%1 - StreamBeast</title>"
+			       "<style>"
+			       "body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;"
+			       "background:#0C0C0E;color:#FAFAFA;font-family:system-ui,-apple-system,sans-serif;}"
+			       ".card{max-width:420px;padding:32px;border-radius:20px;background:#18181B;"
+			       "border:1px solid rgba(255,255,255,0.1);text-align:center;"
+			       "box-shadow:0 20px 50px rgba(0,0,0,0.5);}"
+			       ".dot{width:14px;height:14px;border-radius:50%;background:%2;display:inline-block;"
+			       "margin-bottom:12px;}"
+			       "h1{margin:0 0 10px;font-size:20px;}"
+			       "p{margin:0;color:#A1A1AA;font-size:14px;line-height:1.5;}"
+			       "</style></head><body><div class=\"card\">"
+			       "<div class=\"dot\"></div><h1>%1</h1><p>%3</p>"
+			       "</div></body></html>")
+			.arg(htmlEscape(title), accent, htmlEscape(message));
 
 	const QByteArray body = html.toUtf8();
-	const QByteArray response =
-		QStringLiteral("HTTP/1.1 %1 %2\r\n"
-			       "Content-Type: text/html; charset=utf-8\r\n"
-			       "Content-Length: %3\r\n"
-			       "Cache-Control: no-store\r\n"
-			       "Connection: close\r\n\r\n")
-			.arg(statusCode)
-			.arg(statusText)
-			.arg(body.size())
-			.toUtf8() +
-		body;
+	const QByteArray response = QStringLiteral("HTTP/1.1 %1 %2\r\n"
+						   "Content-Type: text/html; charset=utf-8\r\n"
+						   "Content-Length: %3\r\n"
+						   "Cache-Control: no-store\r\n"
+						   "Connection: close\r\n\r\n")
+					    .arg(statusCode)
+					    .arg(statusText)
+					    .arg(body.size())
+					    .toUtf8() +
+				    body;
 
 	socket->write(response);
 	socket->flush();
@@ -249,13 +246,11 @@ void StreamBeastAuthClient::sendHttpHtml(QTcpSocket *socket, int statusCode,
 
 void StreamBeastAuthClient::handleCallbackRequest(QTcpSocket *socket, const QByteArray &rawRequest)
 {
-	const OAuthCallbackParams params =
-		parseOAuthCallbackHttpRequest(rawRequest.toStdString());
+	const OAuthCallbackParams params = parseOAuthCallbackHttpRequest(rawRequest.toStdString());
 
 	if (!params.isCallbackPath) {
 		// Ignore browser secondary requests like /favicon.ico without aborting the flow
-		const QByteArray notFound =
-			"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+		const QByteArray notFound = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 		socket->write(notFound);
 		socket->flush();
 		socket->disconnectFromHost();
@@ -268,10 +263,8 @@ void StreamBeastAuthClient::handleCallbackRequest(QTcpSocket *socket, const QByt
 	const QString errDesc = QString::fromStdString(params.errorDescription);
 
 	if (state.isEmpty() || state != expectedState_) {
-		sendHttpHtml(socket, 400, QStringLiteral("Bad Request"),
-			     QStringLiteral("Sign-in Failed"),
-			     QStringLiteral("State mismatch. Please start sign-in again from OBS."),
-			     false);
+		sendHttpHtml(socket, 400, QStringLiteral("Bad Request"), QStringLiteral("Sign-in Failed"),
+			     QStringLiteral("State mismatch. Please start sign-in again from OBS."), false);
 		inProgress_ = false;
 		timeoutTimer_->stop();
 		stopServer();
@@ -281,10 +274,8 @@ void StreamBeastAuthClient::handleCallbackRequest(QTcpSocket *socket, const QByt
 
 	if (!err.isEmpty()) {
 		const QString msg = errDesc.isEmpty() ? err : errDesc;
-		sendHttpHtml(socket, 200, QStringLiteral("OK"),
-			     QStringLiteral("Sign-in Cancelled"),
-			     QStringLiteral("You can close this tab and return to OBS Studio."),
-			     false);
+		sendHttpHtml(socket, 200, QStringLiteral("OK"), QStringLiteral("Sign-in Cancelled"),
+			     QStringLiteral("You can close this tab and return to OBS Studio."), false);
 		inProgress_ = false;
 		timeoutTimer_->stop();
 		stopServer();
@@ -293,10 +284,8 @@ void StreamBeastAuthClient::handleCallbackRequest(QTcpSocket *socket, const QByt
 	}
 
 	if (code.isEmpty()) {
-		sendHttpHtml(socket, 400, QStringLiteral("Bad Request"),
-			     QStringLiteral("Sign-in Failed"),
-			     QStringLiteral("Missing authorization code. Please try again."),
-			     false);
+		sendHttpHtml(socket, 400, QStringLiteral("Bad Request"), QStringLiteral("Sign-in Failed"),
+			     QStringLiteral("Missing authorization code. Please try again."), false);
 		inProgress_ = false;
 		timeoutTimer_->stop();
 		stopServer();
@@ -329,8 +318,7 @@ void StreamBeastAuthClient::exchangeCode(const QString &code)
 	QNetworkRequest req(url);
 	req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
 	req.setHeader(QNetworkRequest::UserAgentHeader,
-		      QStringLiteral("StreamBeast-IRL/%1")
-			      .arg(QString::fromUtf8(PLUGIN_VERSION)));
+		      QStringLiteral("StreamBeast-IRL/%1").arg(QString::fromUtf8(PLUGIN_VERSION)));
 	req.setTransferTimeout(10000);
 
 	QJsonObject body;
@@ -350,8 +338,7 @@ void StreamBeastAuthClient::exchangeCode(const QString &code)
 		inProgress_ = false;
 		timeoutTimer_->stop();
 
-		const int status =
-			reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		const QNetworkReply::NetworkError netErr = reply->error();
 		const QString netErrStr = reply->errorString();
 		const QByteArray raw = reply->readAll();
@@ -359,19 +346,16 @@ void StreamBeastAuthClient::exchangeCode(const QString &code)
 
 		QJsonParseError parseErr{};
 		const QJsonDocument doc = QJsonDocument::fromJson(raw, &parseErr);
-		const QJsonObject obj =
-			(parseErr.error == QJsonParseError::NoError && doc.isObject())
-				? doc.object()
-				: QJsonObject();
+		const QJsonObject obj = (parseErr.error == QJsonParseError::NoError && doc.isObject()) ? doc.object()
+												       : QJsonObject();
 
 		if (netErr != QNetworkReply::NoError || status != 200) {
 			const QString serverErr = obj.value(QStringLiteral("error")).toString();
-			const QString msg =
-				!serverErr.isEmpty()
-					? serverErr
-					: QStringLiteral("Sign-in exchange failed (HTTP %1: %2)")
-						  .arg(status)
-						  .arg(netErrStr);
+			const QString msg = !serverErr.isEmpty()
+						    ? serverErr
+						    : QStringLiteral("Sign-in exchange failed (HTTP %1: %2)")
+							      .arg(status)
+							      .arg(netErrStr);
 			emit loginFailed(msg);
 			return;
 		}
@@ -383,8 +367,7 @@ void StreamBeastAuthClient::exchangeCode(const QString &code)
 		res.uid = obj.value(QStringLiteral("uid")).toString().trimmed();
 
 		if (res.obsRemoteToken.isEmpty()) {
-			emit loginFailed(QStringLiteral(
-				"StreamBeast did not return an OBS Remote token."));
+			emit loginFailed(QStringLiteral("StreamBeast did not return an OBS Remote token."));
 			return;
 		}
 

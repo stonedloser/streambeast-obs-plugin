@@ -101,28 +101,23 @@ const char *mediaHealthText(MediaHealth health)
 QString badgeStyleFor(const std::string &badge)
 {
 	if (badge == "LIVE") {
-		return QStringLiteral(
-			"QLabel { background: #14532d; color: #53fc18; border: 1px solid #22c55e; "
-			"border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
+		return QStringLiteral("QLabel { background: #14532d; color: #53fc18; border: 1px solid #22c55e; "
+				      "border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
 	}
 	if (badge == "DEGRADED" || badge == "DROPPING") {
-		return QStringLiteral(
-			"QLabel { background: #713f12; color: #fde047; border: 1px solid #eab308; "
-			"border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
+		return QStringLiteral("QLabel { background: #713f12; color: #fde047; border: 1px solid #eab308; "
+				      "border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
 	}
 	if (badge == "RECOVERING") {
-		return QStringLiteral(
-			"QLabel { background: #1e3a8a; color: #93c5fd; border: 1px solid #3b82f6; "
-			"border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
+		return QStringLiteral("QLabel { background: #1e3a8a; color: #93c5fd; border: 1px solid #3b82f6; "
+				      "border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
 	}
 	if (badge == "OFFLINE") {
-		return QStringLiteral(
-			"QLabel { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; "
-			"border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
+		return QStringLiteral("QLabel { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444; "
+				      "border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
 	}
-	return QStringLiteral(
-		"QLabel { background: #27272a; color: #d4d4d8; border: 1px solid #52525b; "
-		"border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
+	return QStringLiteral("QLabel { background: #27272a; color: #d4d4d8; border: 1px solid #52525b; "
+			      "border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
 }
 
 } // namespace
@@ -139,25 +134,19 @@ SwitcherDock::SwitcherDock(QWidget *parent)
 	loadGlobalConfigFile();
 	applyConfigToUi();
 
-	connect(apiClient_, &StreamBeastApiClient::telemetryUpdated, this,
-		&SwitcherDock::onTelemetryUpdated);
+	connect(apiClient_, &StreamBeastApiClient::telemetryUpdated, this, &SwitcherDock::onTelemetryUpdated);
 	connect(obsRemoteClient_, &ObsRemoteClient::connectionChanged, this,
 		&SwitcherDock::onObsRemoteConnectionChanged);
-	connect(obsRemoteClient_, &ObsRemoteClient::tokenTested, this,
-		&SwitcherDock::onObsRemoteTokenTested);
-	connect(obsRemoteClient_, &ObsRemoteClient::commandReceived, this,
-		&SwitcherDock::onObsRemoteCommandReceived);
+	connect(obsRemoteClient_, &ObsRemoteClient::tokenTested, this, &SwitcherDock::onObsRemoteTokenTested);
+	connect(obsRemoteClient_, &ObsRemoteClient::commandReceived, this, &SwitcherDock::onObsRemoteCommandReceived);
 	connect(obsRemoteClient_, &ObsRemoteClient::configReloadRequested, this, [this]() {
 		if (obsReady_ && !obsExiting_) {
 			pushObsRemoteState(QDateTime::currentMSecsSinceEpoch());
 		}
 	});
-	connect(authClient_, &StreamBeastAuthClient::statusChanged, this,
-		&SwitcherDock::onAuthStatusChanged);
-	connect(authClient_, &StreamBeastAuthClient::loginSucceeded, this,
-		&SwitcherDock::onAuthLoginSucceeded);
-	connect(authClient_, &StreamBeastAuthClient::loginFailed, this,
-		&SwitcherDock::onAuthLoginFailed);
+	connect(authClient_, &StreamBeastAuthClient::statusChanged, this, &SwitcherDock::onAuthStatusChanged);
+	connect(authClient_, &StreamBeastAuthClient::loginSucceeded, this, &SwitcherDock::onAuthLoginSucceeded);
+	connect(authClient_, &StreamBeastAuthClient::loginFailed, this, &SwitcherDock::onAuthLoginFailed);
 
 	tickTimer_->setInterval(500);
 	connect(tickTimer_, &QTimer::timeout, this, &SwitcherDock::onTick);
@@ -264,8 +253,7 @@ void SwitcherDock::buildAutoSceneTab(QTabWidget *tabs)
 	badgeLabel_->setStyleSheet(badgeStyleFor("STANDBY"));
 	badgeLabel_->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
 
-	summaryLabel_ = new QLabel(QStringLiteral("Waiting for OBS to finish loading..."),
-				   statusBox);
+	summaryLabel_ = new QLabel(QStringLiteral("Waiting for OBS to finish loading..."), statusBox);
 	summaryLabel_->setWordWrap(true);
 
 	topRow->addWidget(badgeLabel_);
@@ -320,8 +308,7 @@ void SwitcherDock::buildAutoSceneTab(QTabWidget *tabs)
 	mediaSourceCombo_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 	auto *refreshBtn = new QPushButton(QStringLiteral("Refresh"), routingBox);
 	refreshBtn->setToolTip(QStringLiteral("Rescan OBS Media Sources and Scenes"));
-	connect(refreshBtn, &QPushButton::clicked, this,
-		&SwitcherDock::refreshSceneAndSourceLists);
+	connect(refreshBtn, &QPushButton::clicked, this, &SwitcherDock::refreshSceneAndSourceLists);
 	sourceRow->addWidget(mediaSourceCombo_, 1);
 	sourceRow->addWidget(refreshBtn);
 	routingForm->addRow(QStringLiteral("SRT Media Source:"), sourceRow);
@@ -363,9 +350,8 @@ void SwitcherDock::buildAutoSceneTab(QTabWidget *tabs)
 
 	buildAutoSceneSettings(autoScenePage, monLayout);
 
-	auto *bridgeNote = new QLabel(
-		QStringLiteral("Built exclusively for StreamBeast OBS Bridge (streambeast.app)"),
-		autoScenePage);
+	auto *bridgeNote = new QLabel(QStringLiteral("Built exclusively for StreamBeast OBS Bridge (streambeast.app)"),
+				      autoScenePage);
 	bridgeNote->setWordWrap(true);
 	bridgeNote->setStyleSheet(QStringLiteral("QLabel { color: #9ca3af; font-size: 11px; }"));
 	monLayout->addWidget(bridgeNote);
@@ -391,13 +377,12 @@ void SwitcherDock::buildClipsTab(QTabWidget *tabs)
 	// Setup instructions at the top
 	auto *setupGuideBox = new QGroupBox(QStringLiteral("Setup"), clipsPage);
 	auto *setupGuideLayout = new QVBoxLayout(setupGuideBox);
-	auto *clipsHint = new QLabel(
-		QStringLiteral("1. Select a Media Source on your Fallback / BRB scene (or click "
-			       "Create to add one automatically).\n"
-			       "2. Browse for your folder of clips (.mp4, .mkv, .mov, .webm, "
-			       ".flv, .ts, .avi, etc.).\n"
-			       "3. Turn Random Clips ON below to play clips when disconnected."),
-		setupGuideBox);
+	auto *clipsHint = new QLabel(QStringLiteral("1. Select a Media Source on your Fallback / BRB scene (or click "
+						    "Create to add one automatically).\n"
+						    "2. Browse for your folder of clips (.mp4, .mkv, .mov, .webm, "
+						    ".flv, .ts, .avi, etc.).\n"
+						    "3. Turn Random Clips ON below to play clips when disconnected."),
+				     setupGuideBox);
 	clipsHint->setWordWrap(true);
 	clipsHint->setStyleSheet(QStringLiteral("QLabel { font-size: 11px; }"));
 	setupGuideLayout->addWidget(clipsHint);
@@ -451,13 +436,11 @@ void SwitcherDock::buildClipsTab(QTabWidget *tabs)
 	clipSourceCombo_->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 	clipSourceCombo_->setMinimumContentsLength(10);
 	clipSourceCombo_->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-	clipSourceCombo_->setToolTip(
-		QStringLiteral("OBS Media Source in your Fallback / BRB scene that plays clips"));
+	clipSourceCombo_->setToolTip(QStringLiteral("OBS Media Source in your Fallback / BRB scene that plays clips"));
 	createClipSourceBtn_ = new QPushButton(QStringLiteral("Create"), setupBox);
-	createClipSourceBtn_->setToolTip(QStringLiteral(
-		"Create a new Media Source for Random Clips and add it to your Fallback scene"));
-	connect(createClipSourceBtn_, &QPushButton::clicked, this,
-		&SwitcherDock::onCreateClipSourceClicked);
+	createClipSourceBtn_->setToolTip(
+		QStringLiteral("Create a new Media Source for Random Clips and add it to your Fallback scene"));
+	connect(createClipSourceBtn_, &QPushButton::clicked, this, &SwitcherDock::onCreateClipSourceClicked);
 	clipSourceRow->addWidget(clipSourceCombo_, 1);
 	clipSourceRow->addWidget(createClipSourceBtn_);
 	setupForm->addRow(QStringLiteral("Clip Media Source:"), clipSourceRow);
@@ -466,8 +449,7 @@ void SwitcherDock::buildClipsTab(QTabWidget *tabs)
 	clipDirEdit_ = new QLineEdit(setupBox);
 	clipDirEdit_->setPlaceholderText(QStringLiteral("Select folder containing video clips"));
 	browseClipDirBtn_ = new QPushButton(QStringLiteral("Browse..."), setupBox);
-	connect(browseClipDirBtn_, &QPushButton::clicked, this,
-		&SwitcherDock::onBrowseClipDirClicked);
+	connect(browseClipDirBtn_, &QPushButton::clicked, this, &SwitcherDock::onBrowseClipDirClicked);
 	dirRow->addWidget(clipDirEdit_, 1);
 	dirRow->addWidget(browseClipDirBtn_);
 	setupForm->addRow(QStringLiteral("Clips Folder:"), dirRow);
@@ -477,11 +459,9 @@ void SwitcherDock::buildClipsTab(QTabWidget *tabs)
 	auto *optsBox = new QGroupBox(QStringLiteral("Playback Options"), clipsPage);
 	auto *optsLayout = new QVBoxLayout(optsBox);
 
-	clipShuffleCheck_ =
-		new QCheckBox(QStringLiteral("Shuffle all clips before repeating"), optsBox);
+	clipShuffleCheck_ = new QCheckBox(QStringLiteral("Shuffle all clips before repeating"), optsBox);
 	clipSubfoldersCheck_ = new QCheckBox(QStringLiteral("Include subfolders"), optsBox);
-	clipOnlyFallbackCheck_ = new QCheckBox(
-		QStringLiteral("Only play while on Fallback / BRB scene"), optsBox);
+	clipOnlyFallbackCheck_ = new QCheckBox(QStringLiteral("Only play while on Fallback / BRB scene"), optsBox);
 
 	optsLayout->addWidget(clipShuffleCheck_);
 	optsLayout->addWidget(clipSubfoldersCheck_);
@@ -550,12 +530,10 @@ void SwitcherDock::buildAutoSceneSettings(QWidget *settingsPage, QVBoxLayout *se
 	setLayout->addWidget(lowBrBox);
 
 	// StreamBeast API settings
-	auto *apiBox =
-		new QGroupBox(QStringLiteral("StreamBeast OBS Bridge Telemetry"), settingsPage);
+	auto *apiBox = new QGroupBox(QStringLiteral("StreamBeast OBS Bridge Telemetry"), settingsPage);
 	auto *apiLayout = new QVBoxLayout(apiBox);
 
-	useApiCheck_ =
-		new QCheckBox(QStringLiteral("Enable StreamBeast API hybrid monitoring"), apiBox);
+	useApiCheck_ = new QCheckBox(QStringLiteral("Enable StreamBeast API hybrid monitoring"), apiBox);
 	apiLayout->addWidget(useApiCheck_);
 
 	auto *apiForm = new QFormLayout();
@@ -565,8 +543,7 @@ void SwitcherDock::buildAutoSceneSettings(QWidget *settingsPage, QVBoxLayout *se
 	auto *keyRow = new QHBoxLayout();
 	streamKeyEdit_ = new QLineEdit(apiBox);
 	streamKeyEdit_->setEchoMode(QLineEdit::Password);
-	streamKeyEdit_->setPlaceholderText(
-		QStringLiteral("Auto-detected from StreamBeast SRT Source"));
+	streamKeyEdit_->setPlaceholderText(QStringLiteral("Auto-detected from StreamBeast SRT Source"));
 	showKeyBtn_ = new QPushButton(QStringLiteral("Show"), apiBox);
 	showKeyBtn_->setCheckable(true);
 	connect(showKeyBtn_, &QPushButton::toggled, this, [this](bool shown) {
@@ -594,17 +571,13 @@ void SwitcherDock::buildAutoSceneSettings(QWidget *settingsPage, QVBoxLayout *se
 	auto *safetyBox = new QGroupBox(QStringLiteral("Switching Behavior"), settingsPage);
 	auto *safetyLayout = new QVBoxLayout(safetyBox);
 
-	onlyStreamingCheck_ = new QCheckBox(
-		QStringLiteral("Only auto-switch while Streaming or Recording"), safetyBox);
-	onlyManagedScenesCheck_ = new QCheckBox(
-		QStringLiteral("Only switch when on Live / Fallback / Low-Bitrate scenes"),
-		safetyBox);
-	autoSwitchOnStartCheck_ = new QCheckBox(
-		QStringLiteral("Auto-switch to Live scene when SRT goes live"), safetyBox);
-	autoReturnCheck_ = new QCheckBox(
-		QStringLiteral("Auto-return to Live scene when SRT recovers"), safetyBox);
-	autoRestartCheck_ = new QCheckBox(
-		QStringLiteral("Auto-restart stuck OBS Media Source"), safetyBox);
+	onlyStreamingCheck_ = new QCheckBox(QStringLiteral("Only auto-switch while Streaming or Recording"), safetyBox);
+	onlyManagedScenesCheck_ =
+		new QCheckBox(QStringLiteral("Only switch when on Live / Fallback / Low-Bitrate scenes"), safetyBox);
+	autoSwitchOnStartCheck_ =
+		new QCheckBox(QStringLiteral("Auto-switch to Live scene when SRT goes live"), safetyBox);
+	autoReturnCheck_ = new QCheckBox(QStringLiteral("Auto-return to Live scene when SRT recovers"), safetyBox);
+	autoRestartCheck_ = new QCheckBox(QStringLiteral("Auto-restart stuck OBS Media Source"), safetyBox);
 
 	safetyLayout->addWidget(onlyStreamingCheck_);
 	safetyLayout->addWidget(onlyManagedScenesCheck_);
@@ -630,11 +603,10 @@ void SwitcherDock::buildObsRemoteTab(QTabWidget *tabs)
 	// Setup instructions at top
 	auto *setupGuideBox = new QGroupBox(QStringLiteral("Setup"), remotePage);
 	auto *setupGuideLayout = new QVBoxLayout(setupGuideBox);
-	auto *guideLabel = new QLabel(
-		QStringLiteral("Click \"Sign in with StreamBeast\" above to link your account "
-			       "automatically — no manual token, Browser Source, or WebSocket "
-			       "password needed."),
-		setupGuideBox);
+	auto *guideLabel = new QLabel(QStringLiteral("Click \"Sign in with StreamBeast\" above to link your account "
+						     "automatically — no manual token, Browser Source, or WebSocket "
+						     "password needed."),
+				      setupGuideBox);
 	guideLabel->setWordWrap(true);
 	guideLabel->setStyleSheet(QStringLiteral("QLabel { font-size: 11px; }"));
 	setupGuideLayout->addWidget(guideLabel);
@@ -672,8 +644,7 @@ void SwitcherDock::buildObsRemoteTab(QTabWidget *tabs)
 	testObsRemoteBtn_ = new QPushButton(QStringLiteral("Test Connection"), bridgeBox);
 	obsRemoteTestLabel_ = new QLabel(QStringLiteral("Not tested"), bridgeBox);
 	obsRemoteTestLabel_->setWordWrap(true);
-	connect(testObsRemoteBtn_, &QPushButton::clicked, this,
-		&SwitcherDock::onTestObsRemoteClicked);
+	connect(testObsRemoteBtn_, &QPushButton::clicked, this, &SwitcherDock::onTestObsRemoteClicked);
 	testRow->addWidget(testObsRemoteBtn_);
 	testRow->addWidget(obsRemoteTestLabel_, 1);
 	bridgeLayout->addLayout(testRow);
@@ -715,10 +686,8 @@ void SwitcherDock::connectUiSignals()
 	connect(apiUrlEdit_, &QLineEdit::editingFinished, this, &SwitcherDock::onUiConfigChanged);
 	connect(streamKeyEdit_, &QLineEdit::editingFinished, this, &SwitcherDock::onUiConfigChanged);
 	connect(onlyStreamingCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
-	connect(onlyManagedScenesCheck_, &QCheckBox::toggled, this,
-		&SwitcherDock::onUiConfigChanged);
-	connect(autoSwitchOnStartCheck_, &QCheckBox::toggled, this,
-		&SwitcherDock::onUiConfigChanged);
+	connect(onlyManagedScenesCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
+	connect(autoSwitchOnStartCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
 	connect(autoReturnCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
 	connect(autoRestartCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
 
@@ -727,8 +696,7 @@ void SwitcherDock::connectUiSignals()
 	connect(clipDirEdit_, &QLineEdit::editingFinished, this, &SwitcherDock::onUiConfigChanged);
 	connect(clipShuffleCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
 	connect(clipSubfoldersCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
-	connect(clipOnlyFallbackCheck_, &QCheckBox::toggled, this,
-		&SwitcherDock::onUiConfigChanged);
+	connect(clipOnlyFallbackCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
 }
 
 void SwitcherDock::onObsFinishedLoading()
@@ -782,9 +750,7 @@ void SwitcherDock::refreshSceneAndSourceLists()
 		std::vector<SourceListItem> sources;
 		obs_enum_sources(enumMediaSourcesProc, &sources);
 		std::sort(sources.begin(), sources.end(),
-			  [](const SourceListItem &a, const SourceListItem &b) {
-				  return a.name < b.name;
-			  });
+			  [](const SourceListItem &a, const SourceListItem &b) { return a.name < b.name; });
 
 		mediaSourceCombo_->clear();
 		mediaSourceCombo_->addItem(QStringLiteral("(None)"), QString());
@@ -795,9 +761,7 @@ void SwitcherDock::refreshSceneAndSourceLists()
 		std::string firstStreamBeastSource;
 		for (const auto &item : sources) {
 			QString qName = QString::fromStdString(item.name);
-			QString label = item.isStreamBeast
-						? (qName + QStringLiteral(" [StreamBeast SRT]"))
-						: qName;
+			QString label = item.isStreamBeast ? (qName + QStringLiteral(" [StreamBeast SRT]")) : qName;
 			mediaSourceCombo_->addItem(label, qName);
 			if (!item.isStreamBeast) {
 				clipSourceCombo_->addItem(qName, qName);
@@ -871,9 +835,8 @@ void SwitcherDock::applyConfigToUi()
 	{
 		QSignalBlocker bToggle(enableToggleBtn_);
 		enableToggleBtn_->setChecked(config_.enabled);
-		enableToggleBtn_->setText(config_.enabled
-						  ? QStringLiteral("Auto-Switching: ON")
-						  : QStringLiteral("Auto-Switching: OFF"));
+		enableToggleBtn_->setText(config_.enabled ? QStringLiteral("Auto-Switching: ON")
+							  : QStringLiteral("Auto-Switching: OFF"));
 
 		dropDelaySpin_->setValue(config_.dropDelayMs / 1000.0);
 		recoverDelaySpin_->setValue(config_.recoverDelayMs / 1000.0);
@@ -896,9 +859,8 @@ void SwitcherDock::applyConfigToUi()
 
 		QSignalBlocker bClipToggle(clipEnabledToggleBtn_);
 		clipEnabledToggleBtn_->setChecked(config_.clipPlayerEnabled);
-		clipEnabledToggleBtn_->setText(config_.clipPlayerEnabled
-						       ? QStringLiteral("Random Clips: ON")
-						       : QStringLiteral("Random Clips: OFF"));
+		clipEnabledToggleBtn_->setText(config_.clipPlayerEnabled ? QStringLiteral("Random Clips: ON")
+									 : QStringLiteral("Random Clips: OFF"));
 		clipDirEdit_->setText(QString::fromStdString(config_.clipDirectory));
 		clipShuffleCheck_->setChecked(config_.clipShuffleNoRepeat);
 		clipSubfoldersCheck_->setChecked(config_.clipIncludeSubfolders);
@@ -906,9 +868,8 @@ void SwitcherDock::applyConfigToUi()
 
 		QSignalBlocker bRemoteToggle(obsRemoteToggleBtn_);
 		obsRemoteToggleBtn_->setChecked(config_.obsRemoteEnabled);
-		obsRemoteToggleBtn_->setText(config_.obsRemoteEnabled
-						     ? QStringLiteral("OBS Remote: ON")
-						     : QStringLiteral("OBS Remote: OFF"));
+		obsRemoteToggleBtn_->setText(config_.obsRemoteEnabled ? QStringLiteral("OBS Remote: ON")
+								      : QStringLiteral("OBS Remote: OFF"));
 	}
 	updatingUi_ = false;
 	refreshSceneAndSourceLists();
@@ -925,20 +886,15 @@ void SwitcherDock::readConfigFromUi()
 	config_.mediaSourceName = mediaSourceCombo_->currentData().toString().toStdString();
 	config_.liveSceneName = liveSceneCombo_->currentData().toString().toStdString();
 	config_.fallbackSceneName = fallbackSceneCombo_->currentData().toString().toStdString();
-	config_.lowBitrateSceneName =
-		lowBitrateSceneCombo_->currentData().toString().toStdString();
+	config_.lowBitrateSceneName = lowBitrateSceneCombo_->currentData().toString().toStdString();
 
 	config_.dropDelayMs = static_cast<int>(std::lround(dropDelaySpin_->value() * 1000.0));
-	config_.recoverDelayMs =
-		static_cast<int>(std::lround(recoverDelaySpin_->value() * 1000.0));
-	config_.mediaStallTimeoutMs =
-		static_cast<int>(std::lround(stallTimeoutSpin_->value() * 1000.0));
-	config_.mediaRestartCooldownMs =
-		static_cast<int>(std::lround(restartCooldownSpin_->value() * 1000.0));
+	config_.recoverDelayMs = static_cast<int>(std::lround(recoverDelaySpin_->value() * 1000.0));
+	config_.mediaStallTimeoutMs = static_cast<int>(std::lround(stallTimeoutSpin_->value() * 1000.0));
+	config_.mediaRestartCooldownMs = static_cast<int>(std::lround(restartCooldownSpin_->value() * 1000.0));
 
 	config_.lowBitrateKbps = lowBitrateThresholdSpin_->value();
-	config_.lowBitrateDelayMs =
-		static_cast<int>(std::lround(lowBitrateDelaySpin_->value() * 1000.0));
+	config_.lowBitrateDelayMs = static_cast<int>(std::lround(lowBitrateDelaySpin_->value() * 1000.0));
 	config_.lowBitrateRecoverHysteresisKbps = lowBitrateHysteresisSpin_->value();
 
 	config_.useStreamBeastApi = useApiCheck_->isChecked();
@@ -966,8 +922,7 @@ void SwitcherDock::onUiConfigChanged()
 	if (updatingUi_)
 		return;
 	readConfigFromUi();
-	if (config_.clipDirectory != scannedClipDir_ ||
-	    config_.clipIncludeSubfolders != scannedClipSubfolders_) {
+	if (config_.clipDirectory != scannedClipDir_ || config_.clipIncludeSubfolders != scannedClipSubfolders_) {
 		rescanClipDirectory();
 	}
 	engine_.reset();
@@ -1005,8 +960,7 @@ void SwitcherDock::writeConfigToObsData(obs_data_t *data) const
 	obs_data_set_int(data, "restart_cooldown_ms", config_.mediaRestartCooldownMs);
 	obs_data_set_int(data, "low_bitrate_kbps", config_.lowBitrateKbps);
 	obs_data_set_int(data, "low_bitrate_delay_ms", config_.lowBitrateDelayMs);
-	obs_data_set_int(data, "low_bitrate_hysteresis_kbps",
-			 config_.lowBitrateRecoverHysteresisKbps);
+	obs_data_set_int(data, "low_bitrate_hysteresis_kbps", config_.lowBitrateRecoverHysteresisKbps);
 
 	obs_data_set_bool(data, "clip_player_enabled", config_.clipPlayerEnabled);
 	obs_data_set_string(data, "clip_source", config_.clipSourceName.c_str());
@@ -1034,8 +988,7 @@ void SwitcherDock::applyObsDataToConfig(obs_data_t *data)
 	if (obs_data_has_user_value(data, "only_managed_scenes"))
 		config_.onlySwitchManagedScenes = obs_data_get_bool(data, "only_managed_scenes");
 	if (obs_data_has_user_value(data, "auto_switch_on_srt_start"))
-		config_.autoSwitchToLiveOnSrtStart =
-			obs_data_get_bool(data, "auto_switch_on_srt_start");
+		config_.autoSwitchToLiveOnSrtStart = obs_data_get_bool(data, "auto_switch_on_srt_start");
 	if (obs_data_has_user_value(data, "auto_return"))
 		config_.autoReturnToLive = obs_data_get_bool(data, "auto_return");
 	if (obs_data_has_user_value(data, "auto_restart"))
@@ -1061,20 +1014,15 @@ void SwitcherDock::applyObsDataToConfig(obs_data_t *data)
 	if (obs_data_has_user_value(data, "drop_delay_ms"))
 		config_.dropDelayMs = static_cast<int>(obs_data_get_int(data, "drop_delay_ms"));
 	if (obs_data_has_user_value(data, "recover_delay_ms"))
-		config_.recoverDelayMs =
-			static_cast<int>(obs_data_get_int(data, "recover_delay_ms"));
+		config_.recoverDelayMs = static_cast<int>(obs_data_get_int(data, "recover_delay_ms"));
 	if (obs_data_has_user_value(data, "stall_timeout_ms"))
-		config_.mediaStallTimeoutMs =
-			static_cast<int>(obs_data_get_int(data, "stall_timeout_ms"));
+		config_.mediaStallTimeoutMs = static_cast<int>(obs_data_get_int(data, "stall_timeout_ms"));
 	if (obs_data_has_user_value(data, "restart_cooldown_ms"))
-		config_.mediaRestartCooldownMs =
-			static_cast<int>(obs_data_get_int(data, "restart_cooldown_ms"));
+		config_.mediaRestartCooldownMs = static_cast<int>(obs_data_get_int(data, "restart_cooldown_ms"));
 	if (obs_data_has_user_value(data, "low_bitrate_kbps"))
-		config_.lowBitrateKbps =
-			static_cast<int>(obs_data_get_int(data, "low_bitrate_kbps"));
+		config_.lowBitrateKbps = static_cast<int>(obs_data_get_int(data, "low_bitrate_kbps"));
 	if (obs_data_has_user_value(data, "low_bitrate_delay_ms"))
-		config_.lowBitrateDelayMs =
-			static_cast<int>(obs_data_get_int(data, "low_bitrate_delay_ms"));
+		config_.lowBitrateDelayMs = static_cast<int>(obs_data_get_int(data, "low_bitrate_delay_ms"));
 	if (obs_data_has_user_value(data, "low_bitrate_hysteresis_kbps"))
 		config_.lowBitrateRecoverHysteresisKbps =
 			static_cast<int>(obs_data_get_int(data, "low_bitrate_hysteresis_kbps"));
@@ -1168,8 +1116,7 @@ void SwitcherDock::saveConfig(obs_data_t *saveData, bool saving)
 	}
 }
 
-MediaHealth SwitcherDock::sampleLocalMediaHealth(int64_t nowMs, bool &outFound,
-						 bool &outCloseWhenInactive,
+MediaHealth SwitcherDock::sampleLocalMediaHealth(int64_t nowMs, bool &outFound, bool &outCloseWhenInactive,
 						 std::string &outExtractedKey)
 {
 	outFound = false;
@@ -1308,8 +1255,7 @@ void SwitcherDock::reconfigureApiClient(const std::string &effectiveKey)
 	if (!obsReady_ || obsExiting_)
 		return;
 
-	apiClient_->configure(config_.useStreamBeastApi,
-			      QString::fromStdString(config_.apiBaseUrl),
+	apiClient_->configure(config_.useStreamBeastApi, QString::fromStdString(config_.apiBaseUrl),
 			      QString::fromStdString(effectiveKey), config_.apiPollIntervalMs);
 }
 
@@ -1323,18 +1269,15 @@ void SwitcherDock::onTick()
 	bool mediaFound = false;
 	bool closeWhenInactive = false;
 	std::string extractedKey;
-	const MediaHealth localHealth =
-		sampleLocalMediaHealth(nowMs, mediaFound, closeWhenInactive, extractedKey);
+	const MediaHealth localHealth = sampleLocalMediaHealth(nowMs, mediaFound, closeWhenInactive, extractedKey);
 
 	lastAutoDetectedKey_ = extractedKey;
-	const std::string effectiveKey =
-		!config_.streamKeyOverride.empty() ? config_.streamKeyOverride : extractedKey;
+	const std::string effectiveKey = !config_.streamKeyOverride.empty() ? config_.streamKeyOverride : extractedKey;
 
 	reconfigureApiClient(effectiveKey);
 
 	const ApiTelemetrySnapshot &apiSnap = apiClient_->latestSnapshot();
-	const bool apiFresh =
-		apiClient_->isConfigured() && apiClient_->isFresh(nowMs, maxApiAgeMs());
+	const bool apiFresh = apiClient_->isConfigured() && apiClient_->isFresh(nowMs, maxApiAgeMs());
 
 	SignalSnapshot snap;
 	snap.nowMs = nowMs;
@@ -1356,16 +1299,14 @@ void SwitcherDock::onTick()
 	}
 
 	std::string activeScene = snap.currentSceneName;
-	if (!decision.switchToSceneName.empty() &&
-	    decision.switchToSceneName != snap.currentSceneName) {
+	if (!decision.switchToSceneName.empty() && decision.switchToSceneName != snap.currentSceneName) {
 		switchObsScene(decision.switchToSceneName);
 		activeScene = decision.switchToSceneName;
 	}
 
 	if (decision.statusSummary != lastLogSummary_) {
 		lastLogSummary_ = decision.statusSummary;
-		obs_log(LOG_INFO, "Status [%s]: %s", decision.healthBadge.c_str(),
-			decision.statusSummary.c_str());
+		obs_log(LOG_INFO, "Status [%s]: %s", decision.healthBadge.c_str(), decision.statusSummary.c_str());
 	}
 
 	updateClipPlayer(nowMs, activeScene);
@@ -1376,9 +1317,8 @@ void SwitcherDock::onTick()
 	}
 }
 
-void SwitcherDock::updateStatusUi(const SwitcherDecision &decision, MediaHealth localHealth,
-				  bool mediaFound, bool closeWhenInactive,
-				  const std::string &effectiveKey)
+void SwitcherDock::updateStatusUi(const SwitcherDecision &decision, MediaHealth localHealth, bool mediaFound,
+				  bool closeWhenInactive, const std::string &effectiveKey)
 {
 	badgeLabel_->setText(QString::fromStdString(decision.healthBadge));
 	badgeLabel_->setStyleSheet(badgeStyleFor(decision.healthBadge));
@@ -1387,63 +1327,54 @@ void SwitcherDock::updateStatusUi(const SwitcherDecision &decision, MediaHealth 
 	if (config_.mediaSourceName.empty()) {
 		localStateLabel_->setText(QStringLiteral("OBS Source: Not selected"));
 	} else if (!mediaFound) {
-		localStateLabel_->setText(
-			QStringLiteral("OBS Source: '%1' not found")
-				.arg(QString::fromStdString(config_.mediaSourceName)));
+		localStateLabel_->setText(QStringLiteral("OBS Source: '%1' not found")
+						  .arg(QString::fromStdString(config_.mediaSourceName)));
 	} else {
-		localStateLabel_->setText(
-			QStringLiteral("OBS Source: %1 (%2)")
-				.arg(QString::fromStdString(config_.mediaSourceName),
-				     QString::fromUtf8(mediaHealthText(localHealth))));
+		localStateLabel_->setText(QStringLiteral("OBS Source: %1 (%2)")
+						  .arg(QString::fromStdString(config_.mediaSourceName),
+						       QString::fromUtf8(mediaHealthText(localHealth))));
 	}
 
 	const int64_t nowMs = QDateTime::currentMSecsSinceEpoch();
 	const ApiTelemetrySnapshot &apiSnap = apiClient_->latestSnapshot();
 
 	if (!config_.useStreamBeastApi) {
-		telemetryLabel_->setText(
-			QStringLiteral("StreamBeast API: Disabled (local OBS mode)"));
+		telemetryLabel_->setText(QStringLiteral("StreamBeast API: Disabled (local OBS mode)"));
 	} else if (effectiveKey.empty()) {
-		telemetryLabel_->setText(
-			QStringLiteral("StreamBeast API: Waiting for StreamBeast SRT key"));
+		telemetryLabel_->setText(QStringLiteral("StreamBeast API: Waiting for StreamBeast SRT key"));
 	} else if (!apiClient_->isFresh(nowMs, maxApiAgeMs())) {
 		if (!apiSnap.errorMessage.isEmpty()) {
-			telemetryLabel_->setText(
-				QStringLiteral("StreamBeast API: %1").arg(apiSnap.errorMessage));
+			telemetryLabel_->setText(QStringLiteral("StreamBeast API: %1").arg(apiSnap.errorMessage));
 		} else {
 			telemetryLabel_->setText(QStringLiteral("StreamBeast API: Polling..."));
 		}
 	} else if (!apiSnap.isLive) {
-		telemetryLabel_->setText(
-			QStringLiteral("StreamBeast API: Offline (standby)"));
+		telemetryLabel_->setText(QStringLiteral("StreamBeast API: Offline (standby)"));
 	} else {
-		QString rateText = apiSnap.bitrateKbps > 0
-					   ? QStringLiteral("%1 kbps").arg(apiSnap.bitrateKbps)
-					   : QStringLiteral("Measuring");
+		QString rateText = apiSnap.bitrateKbps > 0 ? QStringLiteral("%1 kbps").arg(apiSnap.bitrateKbps)
+							   : QStringLiteral("Measuring");
 		QString meta;
 		if (!apiSnap.resolution.isEmpty()) {
 			meta += QStringLiteral(" · %1").arg(apiSnap.resolution);
 			if (apiSnap.fps > 0) {
-				meta += QStringLiteral(" @ %1fps")
-						.arg(QString::number(apiSnap.fps, 'g', 4));
+				meta += QStringLiteral(" @ %1fps").arg(QString::number(apiSnap.fps, 'g', 4));
 			}
 		}
 		if (!apiSnap.quality.isEmpty()) {
 			meta += QStringLiteral(" [%1]").arg(apiSnap.quality);
 		}
-		telemetryLabel_->setText(
-			QStringLiteral("StreamBeast API: Live · %1%2").arg(rateText, meta));
+		telemetryLabel_->setText(QStringLiteral("StreamBeast API: Live · %1%2").arg(rateText, meta));
 	}
 
 	if (mediaFound && closeWhenInactive && !config_.useStreamBeastApi) {
-		tipLabel_->setText(QStringLiteral(
-			"Tip: Uncheck 'Close file when inactive' in your Media Source "
-			"or enable StreamBeast API so recovery can be detected while on Fallback."));
+		tipLabel_->setText(
+			QStringLiteral("Tip: Uncheck 'Close file when inactive' in your Media Source "
+				       "or enable StreamBeast API so recovery can be detected while on Fallback."));
 		tipLabel_->setVisible(true);
 	} else if (mediaFound && effectiveKey.empty() && config_.useStreamBeastApi) {
-		tipLabel_->setText(QStringLiteral(
-			"No StreamBeast OBS Bridge key detected. This plugin only works with "
-			"the OBS Bridge from streambeast.app (or paste your key in Settings)."));
+		tipLabel_->setText(
+			QStringLiteral("No StreamBeast OBS Bridge key detected. This plugin only works with "
+				       "the OBS Bridge from streambeast.app (or paste your key in Settings)."));
 		tipLabel_->setVisible(true);
 	} else {
 		tipLabel_->setVisible(false);
@@ -1455,18 +1386,16 @@ void SwitcherDock::onTelemetryUpdated(const ApiTelemetrySnapshot &snapshot, bool
 	if (fromManualTest) {
 		testApiBtn_->setEnabled(true);
 		if (snapshot.reachable) {
-			apiStatusLabel_->setText(
-				snapshot.isLive
-					? QStringLiteral("Connected (Feed LIVE · %1 kbps)")
-						  .arg(std::max(0, snapshot.bitrateKbps))
-					: QStringLiteral("Connected (Feed currently offline)"));
+			apiStatusLabel_->setText(snapshot.isLive
+							 ? QStringLiteral("Connected (Feed LIVE · %1 kbps)")
+								   .arg(std::max(0, snapshot.bitrateKbps))
+							 : QStringLiteral("Connected (Feed currently offline)"));
 		} else {
-			apiStatusLabel_->setText(
-				QStringLiteral("Failed: %1 (HTTP %2)")
-					.arg(snapshot.errorMessage.isEmpty()
-						     ? QStringLiteral("Network error")
-						     : snapshot.errorMessage)
-					.arg(snapshot.httpStatus));
+			apiStatusLabel_->setText(QStringLiteral("Failed: %1 (HTTP %2)")
+							 .arg(snapshot.errorMessage.isEmpty()
+								      ? QStringLiteral("Network error")
+								      : snapshot.errorMessage)
+							 .arg(snapshot.httpStatus));
 		}
 	}
 
@@ -1478,19 +1407,17 @@ void SwitcherDock::onTelemetryUpdated(const ApiTelemetrySnapshot &snapshot, bool
 void SwitcherDock::onTestApiClicked()
 {
 	readConfigFromUi();
-	const std::string effectiveKey =
-		!config_.streamKeyOverride.empty() ? config_.streamKeyOverride
-						   : lastAutoDetectedKey_;
+	const std::string effectiveKey = !config_.streamKeyOverride.empty() ? config_.streamKeyOverride
+									    : lastAutoDetectedKey_;
 	if (effectiveKey.empty()) {
-		apiStatusLabel_->setText(QStringLiteral(
-			"No key found. Select your StreamBeast Media Source or paste a Stream Key."));
+		apiStatusLabel_->setText(
+			QStringLiteral("No key found. Select your StreamBeast Media Source or paste a Stream Key."));
 		return;
 	}
 
 	testApiBtn_->setEnabled(false);
 	apiStatusLabel_->setText(QStringLiteral("Testing..."));
-	apiClient_->configure(config_.useStreamBeastApi,
-			      QString::fromStdString(config_.apiBaseUrl),
+	apiClient_->configure(config_.useStreamBeastApi, QString::fromStdString(config_.apiBaseUrl),
 			      QString::fromStdString(effectiveKey), config_.apiPollIntervalMs);
 	apiClient_->pollNow(true);
 }
@@ -1527,9 +1454,9 @@ void SwitcherDock::rescanClipDirectory()
 		const QString dirPath = QString::fromStdString(config_.clipDirectory);
 		const QDir dir(dirPath);
 		if (dir.exists()) {
-			const QDirIterator::IteratorFlags flags =
-				config_.clipIncludeSubfolders ? QDirIterator::Subdirectories
-							      : QDirIterator::NoIteratorFlags;
+			const QDirIterator::IteratorFlags flags = config_.clipIncludeSubfolders
+									  ? QDirIterator::Subdirectories
+									  : QDirIterator::NoIteratorFlags;
 			QDirIterator it(dirPath, QDir::Files | QDir::Readable, flags);
 			while (it.hasNext()) {
 				const QString filePath = it.next();
@@ -1609,8 +1536,7 @@ bool SwitcherDock::playNextRandomClip(int64_t nowMs, bool forcePlay)
 
 void SwitcherDock::stopClipMediaSource()
 {
-	if (config_.clipSourceName.empty() || obsExiting_ ||
-	    config_.clipSourceName == config_.mediaSourceName) {
+	if (config_.clipSourceName.empty() || obsExiting_ || config_.clipSourceName == config_.mediaSourceName) {
 		return;
 	}
 
@@ -1627,11 +1553,9 @@ void SwitcherDock::stopClipMediaSource()
 
 void SwitcherDock::updateClipPlayer(int64_t nowMs, const std::string &currentSceneName)
 {
-	const bool onFallback = !config_.fallbackSceneName.empty() &&
-				currentSceneName == config_.fallbackSceneName;
+	const bool onFallback = !config_.fallbackSceneName.empty() && currentSceneName == config_.fallbackSceneName;
 
-	if (!config_.clipPlayerEnabled || config_.clipSourceName.empty() ||
-	    config_.clipDirectory.empty()) {
+	if (!config_.clipPlayerEnabled || config_.clipSourceName.empty() || config_.clipDirectory.empty()) {
 		if (wasClipTargetActive_) {
 			stopClipMediaSource();
 			wasClipTargetActive_ = false;
@@ -1733,8 +1657,7 @@ QString SwitcherDock::formatClipStatusText() const
 {
 	const size_t total = clipSelector_.clipCount();
 	if (!config_.clipPlayerEnabled) {
-		return total > 0 ? QStringLiteral("Disabled (%1 clips found)").arg(total)
-				 : QStringLiteral("Disabled");
+		return total > 0 ? QStringLiteral("Disabled (%1 clips found)").arg(total) : QStringLiteral("Disabled");
 	}
 
 	if (!lastClipError_.empty()) {
@@ -1750,9 +1673,7 @@ QString SwitcherDock::formatClipStatusText() const
 		return QStringLiteral("No supported video clips found in folder");
 	}
 	if (!currentClipName_.empty() && wasClipTargetActive_) {
-		return QStringLiteral("Playing: %1 (%2 clips)")
-			.arg(QString::fromStdString(currentClipName_))
-			.arg(total);
+		return QStringLiteral("Playing: %1 (%2 clips)").arg(QString::fromStdString(currentClipName_)).arg(total);
 	}
 	return QStringLiteral("Ready: %1 clips queued (standby)").arg(total);
 }
@@ -1776,11 +1697,10 @@ void SwitcherDock::updateClipStatusUi()
 
 void SwitcherDock::onBrowseClipDirClicked()
 {
-	const QString initialDir = clipDirEdit_->text().trimmed().isEmpty()
-					   ? QDir::homePath()
-					   : clipDirEdit_->text().trimmed();
-	const QString chosen = QFileDialog::getExistingDirectory(
-		this, QStringLiteral("Select Random Clips Folder"), initialDir);
+	const QString initialDir = clipDirEdit_->text().trimmed().isEmpty() ? QDir::homePath()
+									    : clipDirEdit_->text().trimmed();
+	const QString chosen =
+		QFileDialog::getExistingDirectory(this, QStringLiteral("Select Random Clips Folder"), initialDir);
 	if (chosen.isEmpty())
 		return;
 
@@ -1794,9 +1714,8 @@ void SwitcherDock::onCreateClipSourceClicked()
 		return;
 
 	readConfigFromUi();
-	const std::string targetScene = !config_.fallbackSceneName.empty()
-						  ? config_.fallbackSceneName
-						  : currentObsSceneName();
+	const std::string targetScene = !config_.fallbackSceneName.empty() ? config_.fallbackSceneName
+									   : currentObsSceneName();
 	if (targetScene.empty()) {
 		lastClipError_ = "Select a Fallback / BRB scene first";
 		updateClipStatusUi();
@@ -1825,16 +1744,14 @@ void SwitcherDock::onCreateClipSourceClicked()
 	obs_data_set_bool(settings, "close_when_inactive", true);
 	obs_data_set_bool(settings, "restart_on_activate", false);
 
-	obs_source_t *src =
-		obs_source_create("ffmpeg_source", candidateName.c_str(), settings, nullptr);
+	obs_source_t *src = obs_source_create("ffmpeg_source", candidateName.c_str(), settings, nullptr);
 	obs_data_release(settings);
 
 	if (src) {
 		obs_sceneitem_t *item = obs_scene_add(scene, src);
 		if (item) {
 			struct obs_video_info ovi = {};
-			if (obs_get_video_info(&ovi) && ovi.base_width > 0 &&
-			    ovi.base_height > 0) {
+			if (obs_get_video_info(&ovi) && ovi.base_width > 0 && ovi.base_height > 0) {
 				struct vec2 bounds = {static_cast<float>(ovi.base_width),
 						      static_cast<float>(ovi.base_height)};
 				obs_sceneitem_set_bounds_type(item, OBS_BOUNDS_SCALE_INNER);
@@ -1847,8 +1764,8 @@ void SwitcherDock::onCreateClipSourceClicked()
 		config_.clipSourceName = candidateName;
 		config_.clipPlayerEnabled = true;
 		lastClipError_.clear();
-		obs_log(LOG_INFO, "Created BRB Clip Media Source '%s' in scene '%s'",
-			candidateName.c_str(), targetScene.c_str());
+		obs_log(LOG_INFO, "Created BRB Clip Media Source '%s' in scene '%s'", candidateName.c_str(),
+			targetScene.c_str());
 	}
 	obs_scene_release(scene);
 
@@ -1882,8 +1799,7 @@ void SwitcherDock::reconfigureObsRemoteClient()
 	if (!obsReady_ || obsExiting_)
 		return;
 
-	obsRemoteClient_->configure(config_.obsRemoteEnabled,
-				    QString::fromStdString(config_.apiBaseUrl),
+	obsRemoteClient_->configure(config_.obsRemoteEnabled, QString::fromStdString(config_.apiBaseUrl),
 				    QString::fromStdString(config_.obsRemoteToken));
 }
 
@@ -1897,12 +1813,10 @@ void SwitcherDock::updateObsRemoteStatusUi()
 		return;
 	}
 	if (config_.obsRemoteToken.empty()) {
-		obsRemoteStatusLabel_->setText(
-			QStringLiteral("Status: Sign in with StreamBeast above"));
+		obsRemoteStatusLabel_->setText(QStringLiteral("Status: Sign in with StreamBeast above"));
 		return;
 	}
-	obsRemoteStatusLabel_->setText(
-		QStringLiteral("Status: %1").arg(QString::fromStdString(obsRemoteStatusText_)));
+	obsRemoteStatusLabel_->setText(QStringLiteral("Status: %1").arg(QString::fromStdString(obsRemoteStatusText_)));
 }
 
 void SwitcherDock::pushObsRemoteState(int64_t nowMs)
@@ -1944,8 +1858,7 @@ QJsonObject SwitcherDock::buildObsRemoteStateSnapshot(int64_t nowMs)
 		obs_scene_t *scene = obs_get_scene_by_name(currentScene.c_str());
 		if (scene) {
 			std::vector<QJsonObject> items;
-			auto enumItems = [](obs_scene_t *, obs_sceneitem_t *item,
-					    void *param) -> bool {
+			auto enumItems = [](obs_scene_t *, obs_sceneitem_t *item, void *param) -> bool {
 				auto *out = static_cast<std::vector<QJsonObject> *>(param);
 				obs_source_t *src = obs_sceneitem_get_source(item);
 				const char *name = src ? obs_source_get_name(src) : nullptr;
@@ -1956,11 +1869,9 @@ QJsonObject SwitcherDock::buildObsRemoteStateSnapshot(int64_t nowMs)
 				obj.insert(QStringLiteral("sceneItemId"),
 					   static_cast<qint64>(obs_sceneitem_get_id(item)));
 				obj.insert(QStringLiteral("sourceName"), QString::fromUtf8(name));
-				obj.insert(QStringLiteral("sceneItemEnabled"),
-					   obs_sceneitem_visible(item));
+				obj.insert(QStringLiteral("sceneItemEnabled"), obs_sceneitem_visible(item));
 				const char *kind = obs_source_get_unversioned_id(src);
-				obj.insert(QStringLiteral("inputKind"),
-					   kind ? QString::fromUtf8(kind) : QString());
+				obj.insert(QStringLiteral("inputKind"), kind ? QString::fromUtf8(kind) : QString());
 				out->push_back(std::move(obj));
 				return true;
 			};
@@ -1990,18 +1901,15 @@ QJsonObject SwitcherDock::buildObsRemoteStateSnapshot(int64_t nowMs)
 			return true;
 
 		const float mul = obs_source_get_volume(source);
-		const double db =
-			(mul > 0.0f) ? (20.0 * std::log10(static_cast<double>(mul))) : -100.0;
+		const double db = (mul > 0.0f) ? (20.0 * std::log10(static_cast<double>(mul))) : -100.0;
 		auto *out = static_cast<std::vector<AudioRow> *>(param);
-		out->push_back(AudioRow{QString::fromUtf8(name), obs_source_muted(source),
-					static_cast<double>(mul), db});
+		out->push_back(
+			AudioRow{QString::fromUtf8(name), obs_source_muted(source), static_cast<double>(mul), db});
 		return true;
 	};
 	obs_enum_sources(enumAudio, &audioRows);
 	std::sort(audioRows.begin(), audioRows.end(),
-		  [](const AudioRow &a, const AudioRow &b) {
-			  return QString::localeAwareCompare(a.name, b.name) < 0;
-		  });
+		  [](const AudioRow &a, const AudioRow &b) { return QString::localeAwareCompare(a.name, b.name) < 0; });
 
 	QJsonArray audioArr;
 	for (const auto &row : audioRows) {
@@ -2017,8 +1925,7 @@ QJsonObject SwitcherDock::buildObsRemoteStateSnapshot(int64_t nowMs)
 	int outputSkippedFrames = 0;
 	int outputTotalFrames = 0;
 	double outputCongestion = 0.0;
-	int64_t outputDuration =
-		(streamActive && remoteStreamStartMs_ > 0) ? (nowMs - remoteStreamStartMs_) : 0;
+	int64_t outputDuration = (streamActive && remoteStreamStartMs_ > 0) ? (nowMs - remoteStreamStartMs_) : 0;
 
 	if (streamActive) {
 		obs_output_t *streamOut = obs_frontend_get_streaming_output();
@@ -2029,16 +1936,12 @@ QJsonObject SwitcherDock::buildObsRemoteStateSnapshot(int64_t nowMs)
 			outputCongestion = static_cast<double>(obs_output_get_congestion(streamOut));
 			obs_output_release(streamOut);
 
-			if (lastRemoteStreamSampleMs_ > 0 &&
-			    outputBytes >= lastRemoteStreamBytes_) {
-				const double dtSec =
-					static_cast<double>(nowMs - lastRemoteStreamSampleMs_) /
-					1000.0;
+			if (lastRemoteStreamSampleMs_ > 0 && outputBytes >= lastRemoteStreamBytes_) {
+				const double dtSec = static_cast<double>(nowMs - lastRemoteStreamSampleMs_) / 1000.0;
 				if (dtSec > 0.2) {
-					remoteBitrateKbps_ = static_cast<int>(std::lround(
-						static_cast<double>(outputBytes -
-								    lastRemoteStreamBytes_) *
-						8.0 / dtSec / 1000.0));
+					remoteBitrateKbps_ = static_cast<int>(
+						std::lround(static_cast<double>(outputBytes - lastRemoteStreamBytes_) *
+							    8.0 / dtSec / 1000.0));
 				}
 			}
 			lastRemoteStreamBytes_ = outputBytes;
@@ -2050,13 +1953,10 @@ QJsonObject SwitcherDock::buildObsRemoteStateSnapshot(int64_t nowMs)
 	statsObj.insert(QStringLiteral("bitrateKbps"), remoteBitrateKbps_);
 	statsObj.insert(QStringLiteral("outputSkippedFrames"), outputSkippedFrames);
 	statsObj.insert(QStringLiteral("outputTotalFrames"), outputTotalFrames);
-	statsObj.insert(QStringLiteral("renderSkippedFrames"),
-			static_cast<int>(obs_get_lagged_frames()));
-	statsObj.insert(QStringLiteral("renderTotalFrames"),
-			static_cast<int>(obs_get_total_frames()));
+	statsObj.insert(QStringLiteral("renderSkippedFrames"), static_cast<int>(obs_get_lagged_frames()));
+	statsObj.insert(QStringLiteral("renderTotalFrames"), static_cast<int>(obs_get_total_frames()));
 	statsObj.insert(QStringLiteral("activeFps"), obs_get_active_fps());
-	statsObj.insert(QStringLiteral("cpuUsage"),
-			cpuUsageInfo_ ? os_cpu_usage_info_query(cpuUsageInfo_) : 0.0);
+	statsObj.insert(QStringLiteral("cpuUsage"), cpuUsageInfo_ ? os_cpu_usage_info_query(cpuUsageInfo_) : 0.0);
 	statsObj.insert(QStringLiteral("memoryUsage"),
 			static_cast<double>(os_get_proc_resident_size()) / (1024.0 * 1024.0));
 	statsObj.insert(QStringLiteral("outputCongestion"), outputCongestion);
@@ -2067,55 +1967,38 @@ QJsonObject SwitcherDock::buildObsRemoteStateSnapshot(int64_t nowMs)
 
 	QJsonObject autoSwitcherObj;
 	autoSwitcherObj.insert(QStringLiteral("enabled"), config_.enabled);
-	autoSwitcherObj.insert(QStringLiteral("badge"),
-			       QString::fromStdString(lastDecision_.healthBadge));
-	autoSwitcherObj.insert(QStringLiteral("summary"),
-			       QString::fromStdString(lastDecision_.statusSummary));
-	autoSwitcherObj.insert(QStringLiteral("mediaSourceName"),
-			       QString::fromStdString(config_.mediaSourceName));
-	autoSwitcherObj.insert(QStringLiteral("liveSceneName"),
-			       QString::fromStdString(config_.liveSceneName));
-	autoSwitcherObj.insert(QStringLiteral("fallbackSceneName"),
-			       QString::fromStdString(config_.fallbackSceneName));
+	autoSwitcherObj.insert(QStringLiteral("badge"), QString::fromStdString(lastDecision_.healthBadge));
+	autoSwitcherObj.insert(QStringLiteral("summary"), QString::fromStdString(lastDecision_.statusSummary));
+	autoSwitcherObj.insert(QStringLiteral("mediaSourceName"), QString::fromStdString(config_.mediaSourceName));
+	autoSwitcherObj.insert(QStringLiteral("liveSceneName"), QString::fromStdString(config_.liveSceneName));
+	autoSwitcherObj.insert(QStringLiteral("fallbackSceneName"), QString::fromStdString(config_.fallbackSceneName));
 	autoSwitcherObj.insert(QStringLiteral("lowBitrateSceneName"),
 			       QString::fromStdString(config_.lowBitrateSceneName));
-	autoSwitcherObj.insert(QStringLiteral("onlyWhenStreamingOrRecording"),
-			       config_.onlyWhenStreamingOrRecording);
-	autoSwitcherObj.insert(QStringLiteral("onlySwitchManagedScenes"),
-			       config_.onlySwitchManagedScenes);
-	autoSwitcherObj.insert(QStringLiteral("autoSwitchToLiveOnSrtStart"),
-			       config_.autoSwitchToLiveOnSrtStart);
+	autoSwitcherObj.insert(QStringLiteral("onlyWhenStreamingOrRecording"), config_.onlyWhenStreamingOrRecording);
+	autoSwitcherObj.insert(QStringLiteral("onlySwitchManagedScenes"), config_.onlySwitchManagedScenes);
+	autoSwitcherObj.insert(QStringLiteral("autoSwitchToLiveOnSrtStart"), config_.autoSwitchToLiveOnSrtStart);
 	autoSwitcherObj.insert(QStringLiteral("autoReturnToLive"), config_.autoReturnToLive);
-	autoSwitcherObj.insert(QStringLiteral("autoRestartMediaSource"),
-			       config_.autoRestartMediaSource);
+	autoSwitcherObj.insert(QStringLiteral("autoRestartMediaSource"), config_.autoRestartMediaSource);
 
 	QJsonObject clipPlayerObj;
 	clipPlayerObj.insert(QStringLiteral("enabled"), config_.clipPlayerEnabled);
 	clipPlayerObj.insert(QStringLiteral("playing"),
-			     config_.clipPlayerEnabled && !currentClipName_.empty() &&
-				     wasClipTargetActive_);
+			     config_.clipPlayerEnabled && !currentClipName_.empty() && wasClipTargetActive_);
 	clipPlayerObj.insert(QStringLiteral("status"), formatClipStatusText());
-	clipPlayerObj.insert(QStringLiteral("currentClip"),
-			     QString::fromStdString(currentClipName_));
-	clipPlayerObj.insert(QStringLiteral("clipCount"),
-			     static_cast<qint64>(clipSelector_.clipCount()));
-	clipPlayerObj.insert(QStringLiteral("clipSourceName"),
-			     QString::fromStdString(config_.clipSourceName));
-	clipPlayerObj.insert(QStringLiteral("clipDirectory"),
-			     QString::fromStdString(config_.clipDirectory));
+	clipPlayerObj.insert(QStringLiteral("currentClip"), QString::fromStdString(currentClipName_));
+	clipPlayerObj.insert(QStringLiteral("clipCount"), static_cast<qint64>(clipSelector_.clipCount()));
+	clipPlayerObj.insert(QStringLiteral("clipSourceName"), QString::fromStdString(config_.clipSourceName));
+	clipPlayerObj.insert(QStringLiteral("clipDirectory"), QString::fromStdString(config_.clipDirectory));
 	clipPlayerObj.insert(QStringLiteral("shuffleNoRepeat"), config_.clipShuffleNoRepeat);
 	clipPlayerObj.insert(QStringLiteral("includeSubfolders"), config_.clipIncludeSubfolders);
-	clipPlayerObj.insert(QStringLiteral("onlyOnFallbackScene"),
-			     config_.clipOnlyOnFallbackScene);
-	clipPlayerObj.insert(QStringLiteral("lastError"),
-			     lastClipError_.empty()
-				     ? QJsonValue(QJsonValue::Null)
-				     : QJsonValue(QString::fromStdString(lastClipError_)));
+	clipPlayerObj.insert(QStringLiteral("onlyOnFallbackScene"), config_.clipOnlyOnFallbackScene);
+	clipPlayerObj.insert(QStringLiteral("lastError"), lastClipError_.empty()
+								  ? QJsonValue(QJsonValue::Null)
+								  : QJsonValue(QString::fromStdString(lastClipError_)));
 
 	QJsonObject root;
 	root.insert(QStringLiteral("obsConnected"), true);
-	root.insert(QStringLiteral("obsVersion"),
-		    obsVer ? QString::fromUtf8(obsVer) : QString());
+	root.insert(QStringLiteral("obsVersion"), obsVer ? QString::fromUtf8(obsVer) : QString());
 	root.insert(QStringLiteral("streamActive"), streamActive);
 	root.insert(QStringLiteral("recordActive"), recordActive);
 	root.insert(QStringLiteral("replayBufferActive"), replayActive);
@@ -2134,8 +2017,7 @@ void SwitcherDock::onTestObsRemoteClicked()
 {
 	readConfigFromUi();
 	if (config_.obsRemoteToken.empty()) {
-		obsRemoteTestLabel_->setText(
-			QStringLiteral("Sign in with StreamBeast first."));
+		obsRemoteTestLabel_->setText(QStringLiteral("Sign in with StreamBeast first."));
 		return;
 	}
 
@@ -2162,8 +2044,7 @@ void SwitcherDock::onObsRemoteTokenTested(bool ok, const QString &message)
 	obsRemoteTestLabel_->setText(message);
 }
 
-void SwitcherDock::onObsRemoteCommandReceived(const QString &requestType,
-					      const QJsonObject &requestData)
+void SwitcherDock::onObsRemoteCommandReceived(const QString &requestType, const QJsonObject &requestData)
 {
 	if (!obsReady_ || obsExiting_)
 		return;
@@ -2192,23 +2073,17 @@ void SwitcherDock::onObsRemoteCommandReceived(const QString &requestType,
 		if (obs_frontend_replay_buffer_active())
 			obs_frontend_replay_buffer_save();
 	} else if (requestType == QStringLiteral("SetCurrentProgramScene")) {
-		const std::string sceneName =
-			requestData.value(QStringLiteral("sceneName")).toString().toStdString();
+		const std::string sceneName = requestData.value(QStringLiteral("sceneName")).toString().toStdString();
 		switchObsScene(sceneName);
 	} else if (requestType == QStringLiteral("SetSceneItemEnabled")) {
-		const std::string sceneName =
-			requestData.value(QStringLiteral("sceneName")).toString().toStdString();
-		const int64_t itemId =
-			requestData.value(QStringLiteral("sceneItemId")).toInteger(-1);
-		const bool enabled =
-			requestData.value(QStringLiteral("sceneItemEnabled")).toBool(true);
-		const std::string targetScene =
-			sceneName.empty() ? currentObsSceneName() : sceneName;
+		const std::string sceneName = requestData.value(QStringLiteral("sceneName")).toString().toStdString();
+		const int64_t itemId = requestData.value(QStringLiteral("sceneItemId")).toInteger(-1);
+		const bool enabled = requestData.value(QStringLiteral("sceneItemEnabled")).toBool(true);
+		const std::string targetScene = sceneName.empty() ? currentObsSceneName() : sceneName;
 		if (!targetScene.empty() && itemId >= 0) {
 			obs_scene_t *scene = obs_get_scene_by_name(targetScene.c_str());
 			if (scene) {
-				obs_sceneitem_t *item =
-					obs_scene_find_sceneitem_by_id(scene, itemId);
+				obs_sceneitem_t *item = obs_scene_find_sceneitem_by_id(scene, itemId);
 				if (item) {
 					obs_sceneitem_set_visible(item, enabled);
 				}
@@ -2216,8 +2091,7 @@ void SwitcherDock::onObsRemoteCommandReceived(const QString &requestType,
 			}
 		}
 	} else if (requestType == QStringLiteral("SetInputMute")) {
-		const std::string inputName =
-			requestData.value(QStringLiteral("inputName")).toString().toStdString();
+		const std::string inputName = requestData.value(QStringLiteral("inputName")).toString().toStdString();
 		const bool muted = requestData.value(QStringLiteral("inputMuted")).toBool(false);
 		if (!inputName.empty()) {
 			obs_source_t *src = obs_get_source_by_name(inputName.c_str());
@@ -2227,32 +2101,26 @@ void SwitcherDock::onObsRemoteCommandReceived(const QString &requestType,
 			}
 		}
 	} else if (requestType == QStringLiteral("SetInputVolume")) {
-		const std::string inputName =
-			requestData.value(QStringLiteral("inputName")).toString().toStdString();
+		const std::string inputName = requestData.value(QStringLiteral("inputName")).toString().toStdString();
 		if (!inputName.empty()) {
 			double mul = -1.0;
 			if (requestData.contains(QStringLiteral("inputVolumeMul"))) {
-				mul = requestData.value(QStringLiteral("inputVolumeMul"))
-					      .toDouble(-1.0);
+				mul = requestData.value(QStringLiteral("inputVolumeMul")).toDouble(-1.0);
 			} else if (requestData.contains(QStringLiteral("inputVolumeDb"))) {
-				const double db =
-					requestData.value(QStringLiteral("inputVolumeDb"))
-						.toDouble(-100.0);
+				const double db = requestData.value(QStringLiteral("inputVolumeDb")).toDouble(-100.0);
 				mul = (db <= -99.0) ? 0.0 : std::pow(10.0, db / 20.0);
 			}
 			if (mul >= 0.0) {
 				obs_source_t *src = obs_get_source_by_name(inputName.c_str());
 				if (src) {
-					obs_source_set_volume(
-						src, static_cast<float>(std::clamp(mul, 0.0, 20.0)));
+					obs_source_set_volume(src, static_cast<float>(std::clamp(mul, 0.0, 20.0)));
 					obs_source_release(src);
 				}
 			}
 		}
 	} else if (requestType == QStringLiteral("SetAutoSceneSwitcherEnabled")) {
 		const bool enabled = requestData.contains(QStringLiteral("enabled"))
-					     ? requestData.value(QStringLiteral("enabled"))
-						       .toBool(!config_.enabled)
+					     ? requestData.value(QStringLiteral("enabled")).toBool(!config_.enabled)
 					     : !config_.enabled;
 		config_.enabled = enabled;
 		if (enableToggleBtn_) {
@@ -2279,17 +2147,16 @@ void SwitcherDock::onObsRemoteCommandReceived(const QString &requestType,
 			onTick();
 		}
 	} else if (requestType == QStringLiteral("SetRandomClipsEnabled")) {
-		const bool enabled = requestData.contains(QStringLiteral("enabled"))
-					     ? requestData.value(QStringLiteral("enabled"))
-						       .toBool(!config_.clipPlayerEnabled)
-					     : !config_.clipPlayerEnabled;
+		const bool enabled =
+			requestData.contains(QStringLiteral("enabled"))
+				? requestData.value(QStringLiteral("enabled")).toBool(!config_.clipPlayerEnabled)
+				: !config_.clipPlayerEnabled;
 		config_.clipPlayerEnabled = enabled;
 		if (clipEnabledToggleBtn_) {
 			QSignalBlocker b(clipEnabledToggleBtn_);
 			clipEnabledToggleBtn_->setChecked(enabled);
-			clipEnabledToggleBtn_->setText(
-				enabled ? QStringLiteral("Random Clips: ON")
-					: QStringLiteral("Random Clips: OFF"));
+			clipEnabledToggleBtn_->setText(enabled ? QStringLiteral("Random Clips: ON")
+							       : QStringLiteral("Random Clips: OFF"));
 		}
 		saveGlobalConfigFile();
 		onTick();
@@ -2316,12 +2183,9 @@ void SwitcherDock::updateAccountUi(const QString &overrideStatus)
 	const bool signedIn = !config_.accountUsername.empty() && !config_.obsRemoteToken.empty();
 
 	if (inProgress) {
-		accountStatusLabel_->setText(
-			overrideStatus.isEmpty()
-				? QStringLiteral("Waiting for browser sign-in...")
-				: overrideStatus);
-		accountStatusLabel_->setStyleSheet(
-			QStringLiteral("QLabel { color: #facc15; font-size: 11px; }"));
+		accountStatusLabel_->setText(overrideStatus.isEmpty() ? QStringLiteral("Waiting for browser sign-in...")
+								      : overrideStatus);
+		accountStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #facc15; font-size: 11px; }"));
 		signInBtn_->setText(QStringLiteral("Cancel"));
 		signInBtn_->setVisible(true);
 		signOutBtn_->setVisible(false);
@@ -2330,10 +2194,8 @@ void SwitcherDock::updateAccountUi(const QString &overrideStatus)
 
 	if (signedIn) {
 		accountStatusLabel_->setText(
-			QStringLiteral("Signed in as %1")
-				.arg(QString::fromStdString(config_.accountUsername)));
-		accountStatusLabel_->setStyleSheet(
-			QStringLiteral("QLabel { color: #4ade80; font-weight: 600; }"));
+			QStringLiteral("Signed in as %1").arg(QString::fromStdString(config_.accountUsername)));
+		accountStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #4ade80; font-weight: 600; }"));
 		signInBtn_->setVisible(false);
 		signOutBtn_->setVisible(true);
 		return;
@@ -2341,8 +2203,7 @@ void SwitcherDock::updateAccountUi(const QString &overrideStatus)
 
 	if (!overrideStatus.isEmpty()) {
 		accountStatusLabel_->setText(overrideStatus);
-		accountStatusLabel_->setStyleSheet(
-			QStringLiteral("QLabel { color: #f87171; font-size: 11px; }"));
+		accountStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #f87171; font-size: 11px; }"));
 	} else {
 		accountStatusLabel_->setText(QStringLiteral("Not signed in"));
 		accountStatusLabel_->setStyleSheet(QString());
@@ -2406,8 +2267,7 @@ void SwitcherDock::onAuthLoginSucceeded(const StreamBeastAuthResult &result)
 	applyConfigToUi();
 
 	if (obsRemoteTestLabel_) {
-		obsRemoteTestLabel_->setText(
-			QStringLiteral("Linked via %1").arg(result.username));
+		obsRemoteTestLabel_->setText(QStringLiteral("Linked via %1").arg(result.username));
 	}
 
 	if (obsReady_ && !obsExiting_) {
@@ -2416,15 +2276,13 @@ void SwitcherDock::onAuthLoginSucceeded(const StreamBeastAuthResult &result)
 	}
 
 	obs_log(LOG_INFO, "Signed in to StreamBeast as %s (OBS Remote auto-configured%s)",
-		config_.accountUsername.c_str(),
-		result.streamKey.isEmpty() ? "" : ", SRT key synced");
+		config_.accountUsername.c_str(), result.streamKey.isEmpty() ? "" : ", SRT key synced");
 }
 
 void SwitcherDock::onAuthLoginFailed(const QString &errorMessage)
 {
 	updateAccountUi(errorMessage);
-	obs_log(LOG_WARNING, "StreamBeast sign-in failed: %s",
-		errorMessage.toUtf8().constData());
+	obs_log(LOG_WARNING, "StreamBeast sign-in failed: %s", errorMessage.toUtf8().constData());
 }
 
 void SwitcherDock::onSetupWizardClicked()
@@ -2433,9 +2291,8 @@ void SwitcherDock::onSetupWizardClicked()
 		return;
 
 	readConfigFromUi();
-	const std::string effectiveKey = !config_.streamKeyOverride.empty()
-						 ? config_.streamKeyOverride
-						 : lastAutoDetectedKey_;
+	const std::string effectiveKey = !config_.streamKeyOverride.empty() ? config_.streamKeyOverride
+									    : lastAutoDetectedKey_;
 
 	// Pre-select the SRT location the current Media Source already uses.
 	std::string initialRegionId = config_.srtRegionId;
@@ -2454,10 +2311,9 @@ void SwitcherDock::onSetupWizardClicked()
 
 	SetupWizardDialog wizard(authClient_, QString::fromStdString(config_.apiBaseUrl),
 				 QString::fromStdString(config_.accountUsername),
-				 QString::fromStdString(config_.obsRemoteToken),
-				 QString::fromStdString(effectiveKey),
-				 QString::fromStdString(initialRegionId),
-				 QString::fromStdString(config_.clipDirectory), this);
+				 QString::fromStdString(config_.obsRemoteToken), QString::fromStdString(effectiveKey),
+				 QString::fromStdString(initialRegionId), QString::fromStdString(config_.clipDirectory),
+				 this);
 
 	if (wizard.exec() == QDialog::Accepted) {
 		applySetupWizardResult(wizard.resultData());
@@ -2481,8 +2337,7 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 			return;
 		struct obs_video_info ovi = {};
 		if (obs_get_video_info(&ovi) && ovi.base_width > 0 && ovi.base_height > 0) {
-			struct vec2 bounds = {static_cast<float>(ovi.base_width),
-					      static_cast<float>(ovi.base_height)};
+			struct vec2 bounds = {static_cast<float>(ovi.base_width), static_cast<float>(ovi.base_height)};
 			obs_sceneitem_set_bounds_type(item, OBS_BOUNDS_SCALE_INNER);
 			obs_sceneitem_set_bounds_alignment(item, OBS_ALIGN_CENTER);
 			obs_sceneitem_set_bounds(item, &bounds);
@@ -2502,11 +2357,9 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 		const std::string srtSourceName = "IRL PRO";
 		const std::string key = !result.streamKey.empty()
 						? result.streamKey
-						: (!config_.streamKeyOverride.empty()
-							   ? config_.streamKeyOverride
-							   : lastAutoDetectedKey_);
-		const std::string readUrl =
-			buildSrtReadUrl(findSrtIngestRegion(config_.srtRegionId), key);
+						: (!config_.streamKeyOverride.empty() ? config_.streamKeyOverride
+										      : lastAutoDetectedKey_);
+		const std::string readUrl = buildSrtReadUrl(findSrtIngestRegion(config_.srtRegionId), key);
 
 		obs_scene_t *irlScene = ensureScene(liveSceneName);
 		if (irlScene) {
@@ -2522,14 +2375,12 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 			if (src) {
 				obs_source_update(src, settings);
 			} else {
-				src = obs_source_create("ffmpeg_source", srtSourceName.c_str(),
-							settings, nullptr);
+				src = obs_source_create("ffmpeg_source", srtSourceName.c_str(), settings, nullptr);
 			}
 			obs_data_release(settings);
 
 			if (src) {
-				obs_sceneitem_t *existingItem =
-					obs_scene_find_source(irlScene, srtSourceName.c_str());
+				obs_sceneitem_t *existingItem = obs_scene_find_source(irlScene, srtSourceName.c_str());
 				if (!existingItem) {
 					obs_sceneitem_t *item = obs_scene_add(irlScene, src);
 					fitItemToCanvas(item, false);
@@ -2547,8 +2398,8 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 		if (!key.empty()) {
 			config_.streamKeyOverride = key;
 		}
-		obs_log(LOG_INFO, "Setup Wizard configured scene '%s' with SRT source '%s'",
-			liveSceneName.c_str(), srtSourceName.c_str());
+		obs_log(LOG_INFO, "Setup Wizard configured scene '%s' with SRT source '%s'", liveSceneName.c_str(),
+			srtSourceName.c_str());
 	}
 
 	// Create BRB scene + optional random clip player Media Source
@@ -2558,26 +2409,23 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 		if (brbScene) {
 			if (result.setupRandomClips) {
 				const std::string clipSourceName = "random clip player";
-				obs_source_t *clipSrc =
-					obs_get_source_by_name(clipSourceName.c_str());
+				obs_source_t *clipSrc = obs_get_source_by_name(clipSourceName.c_str());
 				if (!clipSrc) {
 					obs_data_t *settings = obs_data_create();
 					obs_data_set_bool(settings, "is_local_file", true);
 					obs_data_set_bool(settings, "looping", false);
 					obs_data_set_bool(settings, "close_when_inactive", true);
 					obs_data_set_bool(settings, "restart_on_activate", false);
-					clipSrc = obs_source_create("ffmpeg_source",
-								    clipSourceName.c_str(),
-								    settings, nullptr);
+					clipSrc = obs_source_create("ffmpeg_source", clipSourceName.c_str(), settings,
+								    nullptr);
 					obs_data_release(settings);
 				}
 
 				if (clipSrc) {
-					obs_sceneitem_t *existingItem = obs_scene_find_source(
-						brbScene, clipSourceName.c_str());
+					obs_sceneitem_t *existingItem =
+						obs_scene_find_source(brbScene, clipSourceName.c_str());
 					if (!existingItem) {
-						obs_sceneitem_t *item =
-							obs_scene_add(brbScene, clipSrc);
+						obs_sceneitem_t *item = obs_scene_add(brbScene, clipSrc);
 						fitItemToCanvas(item, true);
 					}
 					obs_source_release(clipSrc);
@@ -2589,12 +2437,10 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 					config_.clipDirectory = result.clipDirectory;
 				}
 				lastClipError_.clear();
-				obs_log(LOG_INFO,
-					"Setup Wizard configured scene '%s' with clip source '%s'",
+				obs_log(LOG_INFO, "Setup Wizard configured scene '%s' with clip source '%s'",
 					brbSceneName.c_str(), clipSourceName.c_str());
 			} else {
-				obs_log(LOG_INFO, "Setup Wizard configured fallback scene '%s'",
-					brbSceneName.c_str());
+				obs_log(LOG_INFO, "Setup Wizard configured fallback scene '%s'", brbSceneName.c_str());
 			}
 
 			obs_scene_release(brbScene);

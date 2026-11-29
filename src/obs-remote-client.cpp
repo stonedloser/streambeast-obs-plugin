@@ -40,13 +40,10 @@ ObsRemoteClient::~ObsRemoteClient()
 
 void ObsRemoteClient::configure(bool enabled, const QString &baseUrl, const QString &token)
 {
-	const QString normalizedBase =
-		QString::fromStdString(normalizeApiBaseUrl(baseUrl.toStdString()));
-	const QString cleanToken =
-		QString::fromStdString(extractObsRemoteToken(token.toStdString()));
+	const QString normalizedBase = QString::fromStdString(normalizeApiBaseUrl(baseUrl.toStdString()));
+	const QString cleanToken = QString::fromStdString(extractObsRemoteToken(token.toStdString()));
 
-	const bool changed = (enabled_ != enabled) || (baseUrl_ != normalizedBase) ||
-			     (token_ != cleanToken);
+	const bool changed = (enabled_ != enabled) || (baseUrl_ != normalizedBase) || (token_ != cleanToken);
 
 	enabled_ = enabled;
 	baseUrl_ = normalizedBase;
@@ -54,8 +51,8 @@ void ObsRemoteClient::configure(bool enabled, const QString &baseUrl, const QStr
 
 	if (!isConfigured()) {
 		stop();
-		emit connectionChanged(false, enabled_ ? QStringLiteral("Waiting for token")
-						       : QStringLiteral("Disabled"));
+		emit connectionChanged(false,
+				       enabled_ ? QStringLiteral("Waiting for token") : QStringLiteral("Disabled"));
 		return;
 	}
 
@@ -132,8 +129,7 @@ void ObsRemoteClient::connectSse()
 	req.setRawHeader("Accept", "text/event-stream");
 	req.setRawHeader("Cache-Control", "no-cache");
 	req.setHeader(QNetworkRequest::UserAgentHeader,
-		      QStringLiteral("StreamBeast-IRL/%1")
-			      .arg(QString::fromUtf8(PLUGIN_VERSION)));
+		      QStringLiteral("StreamBeast-IRL/%1").arg(QString::fromUtf8(PLUGIN_VERSION)));
 	req.setTransferTimeout(0);
 
 	sseReply_ = nam_->get(req);
@@ -161,8 +157,7 @@ void ObsRemoteClient::handleSseReadyRead()
 	for (const SseEvent &ev : events) {
 		if (ev.event == "ready") {
 			sseConnected_ = true;
-			emit connectionChanged(
-				true, QStringLiteral("Connected to StreamBeast OBS Remote"));
+			emit connectionChanged(true, QStringLiteral("Connected to StreamBeast OBS Remote"));
 			continue;
 		}
 
@@ -173,15 +168,13 @@ void ObsRemoteClient::handleSseReadyRead()
 
 		if (ev.event == "obs_command") {
 			QJsonParseError err{};
-			const QJsonDocument doc =
-				QJsonDocument::fromJson(QByteArray::fromStdString(ev.data), &err);
+			const QJsonDocument doc = QJsonDocument::fromJson(QByteArray::fromStdString(ev.data), &err);
 			if (err.error != QJsonParseError::NoError || !doc.isObject())
 				continue;
 
 			const QJsonObject obj = doc.object();
 			const QString requestType = obj.value(QStringLiteral("requestType")).toString();
-			const QJsonObject requestData =
-				obj.value(QStringLiteral("requestData")).toObject();
+			const QJsonObject requestData = obj.value(QStringLiteral("requestData")).toObject();
 			if (!requestType.isEmpty()) {
 				emit commandReceived(requestType, requestData);
 			}
@@ -208,18 +201,14 @@ void ObsRemoteClient::handleSseFinished()
 		return;
 
 	if (status == 401 || status == 403) {
-		emit connectionChanged(
-			false,
-			QStringLiteral("Invalid OBS Remote token (HTTP %1)").arg(status));
+		emit connectionChanged(false, QStringLiteral("Invalid OBS Remote token (HTTP %1)").arg(status));
 		return;
 	}
 
-	const QString reason =
-		(err != QNetworkReply::NoError && !errStr.isEmpty())
-			? errStr
-			: QStringLiteral("Disconnected (HTTP %1)").arg(status);
-	emit connectionChanged(false,
-			       QStringLiteral("%1 — reconnecting...").arg(reason));
+	const QString reason = (err != QNetworkReply::NoError && !errStr.isEmpty())
+				       ? errStr
+				       : QStringLiteral("Disconnected (HTTP %1)").arg(status);
+	emit connectionChanged(false, QStringLiteral("%1 — reconnecting...").arg(reason));
 	reconnectTimer_->start();
 }
 
@@ -244,8 +233,7 @@ void ObsRemoteClient::pushState(const QJsonObject &stateObj)
 	QNetworkRequest req(url);
 	req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
 	req.setHeader(QNetworkRequest::UserAgentHeader,
-		      QStringLiteral("StreamBeast-IRL/%1")
-			      .arg(QString::fromUtf8(PLUGIN_VERSION)));
+		      QStringLiteral("StreamBeast-IRL/%1").arg(QString::fromUtf8(PLUGIN_VERSION)));
 	req.setTransferTimeout(3000);
 
 	const QByteArray payload = QJsonDocument(payloadObj).toJson(QJsonDocument::Compact);
@@ -268,15 +256,11 @@ void ObsRemoteClient::pushState(const QJsonObject &stateObj)
 
 void ObsRemoteClient::testToken(const QString &baseUrl, const QString &token)
 {
-	const QString normalizedBase =
-		QString::fromStdString(normalizeApiBaseUrl(baseUrl.toStdString()));
-	const QString cleanToken =
-		QString::fromStdString(extractObsRemoteToken(token.toStdString()));
+	const QString normalizedBase = QString::fromStdString(normalizeApiBaseUrl(baseUrl.toStdString()));
+	const QString cleanToken = QString::fromStdString(extractObsRemoteToken(token.toStdString()));
 
 	if (cleanToken.isEmpty()) {
-		emit tokenTested(
-			false,
-			QStringLiteral("Invalid or missing OBS Remote Overlay URL."));
+		emit tokenTested(false, QStringLiteral("Invalid or missing OBS Remote Overlay URL."));
 		return;
 	}
 
@@ -294,8 +278,7 @@ void ObsRemoteClient::testToken(const QString &baseUrl, const QString &token)
 
 	QNetworkRequest req(url);
 	req.setHeader(QNetworkRequest::UserAgentHeader,
-		      QStringLiteral("StreamBeast-IRL/%1")
-			      .arg(QString::fromUtf8(PLUGIN_VERSION)));
+		      QStringLiteral("StreamBeast-IRL/%1").arg(QString::fromUtf8(PLUGIN_VERSION)));
 	req.setTransferTimeout(3000);
 
 	QNetworkReply *reply = nam_->get(req);
@@ -305,8 +288,7 @@ void ObsRemoteClient::testToken(const QString &baseUrl, const QString &token)
 		if (testReply_ == reply) {
 			testReply_ = nullptr;
 		}
-		const int status =
-			reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 		const QNetworkReply::NetworkError err = reply->error();
 		const QString errStr = reply->errorString();
 		reply->deleteLater();
@@ -314,16 +296,12 @@ void ObsRemoteClient::testToken(const QString &baseUrl, const QString &token)
 		if (err == QNetworkReply::NoError && status == 200) {
 			emit tokenTested(true, QStringLiteral("Token verified (HTTP 200)"));
 		} else if (status == 401 || status == 403) {
-			emit tokenTested(
-				false,
-				QStringLiteral("Invalid token (HTTP %1)").arg(status));
+			emit tokenTested(false, QStringLiteral("Invalid token (HTTP %1)").arg(status));
 		} else {
-			emit tokenTested(
-				false,
-				QStringLiteral("Failed: %1 (HTTP %2)")
-					.arg(errStr.isEmpty() ? QStringLiteral("Network error")
-							      : errStr)
-					.arg(status));
+			emit tokenTested(false,
+					 QStringLiteral("Failed: %1 (HTTP %2)")
+						 .arg(errStr.isEmpty() ? QStringLiteral("Network error") : errStr)
+						 .arg(status));
 		}
 	});
 }

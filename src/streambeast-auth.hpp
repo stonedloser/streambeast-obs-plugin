@@ -52,8 +52,8 @@ private:
 	void stopServer();
 	void abortExchangeReply();
 	void handleCallbackRequest(QTcpSocket *socket, const QByteArray &rawRequest);
-	void sendHttpHtml(QTcpSocket *socket, int statusCode, const QString &statusText,
-			  const QString &title, const QString &message, bool isSuccess);
+	void sendHttpHtml(QTcpSocket *socket, int statusCode, const QString &statusText, const QString &title,
+			  const QString &message, bool isSuccess);
 	void exchangeCode(const QString &code);
 
 	QNetworkAccessManager *nam_ = nullptr;

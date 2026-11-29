@@ -93,8 +93,7 @@ bool obs_module_load(void)
 	obs_log(LOG_INFO, "plugin loaded (version %s)", PLUGIN_VERSION);
 
 	g_dock = new streambeast::SwitcherDock();
-	if (!obs_frontend_add_dock_by_id(kDockId, obs_module_text("StreamBeast.DockTitle"),
-					 g_dock)) {
+	if (!obs_frontend_add_dock_by_id(kDockId, obs_module_text("StreamBeast.DockTitle"), g_dock)) {
 		obs_log(LOG_ERROR, "Failed to register StreamBeast IRL dock");
 		delete g_dock;
 		g_dock = nullptr;
@@ -103,13 +102,11 @@ bool obs_module_load(void)
 
 	if (auto *dockWidget = qobject_cast<QDockWidget *>(g_dock->parentWidget())) {
 		dockWidget->setAllowedAreas(Qt::AllDockWidgetAreas);
-		dockWidget->setFeatures(QDockWidget::DockWidgetClosable |
-					QDockWidget::DockWidgetMovable |
+		dockWidget->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable |
 					QDockWidget::DockWidgetFloatable);
 	}
 
-	obs_frontend_add_tools_menu_item(obs_module_text("StreamBeast.MenuTools"),
-					 onToolsMenuClicked, nullptr);
+	obs_frontend_add_tools_menu_item(obs_module_text("StreamBeast.MenuTools"), onToolsMenuClicked, nullptr);
 	obs_frontend_add_event_callback(onFrontendEvent, nullptr);
 	obs_frontend_add_save_callback(onSaveCallback, nullptr);
 

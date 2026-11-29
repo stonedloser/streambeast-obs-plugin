@@ -85,8 +85,7 @@ private:
 	QString selectedRegionId() const;
 	QString obsRemotePhoneUrl() const;
 
-	void refreshAccountStepUi(const QString &overrideStatus = QString(),
-				  bool isError = false);
+	void refreshAccountStepUi(const QString &overrideStatus = QString(), bool isError = false);
 	void refreshSrtInfoUi();
 	void refreshSrtQrUi();
 	void refreshFallbackWarnings();

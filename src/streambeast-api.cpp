@@ -39,16 +39,14 @@ StreamBeastApiClient::~StreamBeastApiClient()
 	stop();
 }
 
-void StreamBeastApiClient::configure(bool enabled, const QString &baseUrl, const QString &streamKey,
-				     int pollIntervalMs)
+void StreamBeastApiClient::configure(bool enabled, const QString &baseUrl, const QString &streamKey, int pollIntervalMs)
 {
-	const QString normalizedBase =
-		QString::fromStdString(normalizeApiBaseUrl(baseUrl.toStdString()));
+	const QString normalizedBase = QString::fromStdString(normalizeApiBaseUrl(baseUrl.toStdString()));
 	const QString trimmedKey = streamKey.trimmed();
 	const int clampedInterval = std::clamp(pollIntervalMs, 1000, 30000);
 
-	const bool changed = (enabled_ != enabled) || (baseUrl_ != normalizedBase) ||
-			     (streamKey_ != trimmedKey) || (pollIntervalMs_ != clampedInterval);
+	const bool changed = (enabled_ != enabled) || (baseUrl_ != normalizedBase) || (streamKey_ != trimmedKey) ||
+			     (pollIntervalMs_ != clampedInterval);
 
 	enabled_ = enabled;
 	baseUrl_ = normalizedBase;
@@ -133,8 +131,7 @@ void StreamBeastApiClient::pollNow(bool isManualTest)
 	QNetworkRequest req(url);
 	req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
 	req.setHeader(QNetworkRequest::UserAgentHeader,
-		      QStringLiteral("StreamBeast-OBS-Switcher/%1")
-			      .arg(QString::fromUtf8(PLUGIN_VERSION)));
+		      QStringLiteral("StreamBeast-OBS-Switcher/%1").arg(QString::fromUtf8(PLUGIN_VERSION)));
 	req.setTransferTimeout(3000);
 
 	QJsonObject body;
@@ -154,8 +151,7 @@ void StreamBeastApiClient::handleReply(QNetworkReply *reply, bool isManualTest)
 		inFlightReply_ = nullptr;
 	}
 
-	const int status =
-		reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+	const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 
 	if (reply->error() != QNetworkReply::NoError) {
 		// Do not wipe last known live state on brief transient abort, but mark unreachable
@@ -187,8 +183,7 @@ void StreamBeastApiClient::handleReply(QNetworkReply *reply, bool isManualTest)
 	next.isLive = obj.value(QStringLiteral("isLive")).toBool(false);
 	next.updatedAtMs = QDateTime::currentMSecsSinceEpoch();
 
-	if (obj.contains(QStringLiteral("telemetry")) &&
-	    obj.value(QStringLiteral("telemetry")).isObject()) {
+	if (obj.contains(QStringLiteral("telemetry")) && obj.value(QStringLiteral("telemetry")).isObject()) {
 		const QJsonObject tel = obj.value(QStringLiteral("telemetry")).toObject();
 		next.bitrateKbps = tel.value(QStringLiteral("bitrateKbps")).toInt(-1);
 		next.peakBitrateKbps = tel.value(QStringLiteral("peakBitrateKbps")).toInt(-1);

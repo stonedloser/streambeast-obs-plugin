@@ -69,8 +69,7 @@ private slots:
 	void onTestObsRemoteClicked();
 	void onObsRemoteConnectionChanged(bool connected, const QString &statusText);
 	void onObsRemoteTokenTested(bool ok, const QString &message);
-	void onObsRemoteCommandReceived(const QString &requestType,
-					const QJsonObject &requestData);
+	void onObsRemoteCommandReceived(const QString &requestType, const QJsonObject &requestData);
 
 	void onSignInClicked();
 	void onSignOutClicked();
@@ -95,16 +94,14 @@ private:
 	void writeConfigToObsData(obs_data_t *data) const;
 	int maxApiAgeMs() const;
 
-	MediaHealth sampleLocalMediaHealth(int64_t nowMs, bool &outFound,
-					   bool &outCloseWhenInactive,
+	MediaHealth sampleLocalMediaHealth(int64_t nowMs, bool &outFound, bool &outCloseWhenInactive,
 					   std::string &outExtractedKey);
 	std::string currentObsSceneName() const;
 	bool isObsStreamingOrRecording() const;
 	void switchObsScene(const std::string &sceneName);
 	void restartObsMediaSource();
-	void updateStatusUi(const SwitcherDecision &decision, MediaHealth localHealth,
-			    bool mediaFound, bool closeWhenInactive,
-			    const std::string &effectiveKey);
+	void updateStatusUi(const SwitcherDecision &decision, MediaHealth localHealth, bool mediaFound,
+			    bool closeWhenInactive, const std::string &effectiveKey);
 	void reconfigureApiClient(const std::string &effectiveKey);
 
 	void rescanClipDirectory();

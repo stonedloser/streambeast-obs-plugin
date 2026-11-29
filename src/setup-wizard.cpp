@@ -52,15 +52,13 @@ struct StepInfo {
 };
 
 constexpr StepInfo kSteps[] = {
-	{"Sign in", "Sign in to StreamBeast",
-	 "Links OBS Remote and fetches your SRT Bridge stream key automatically."},
+	{"Sign in", "Sign in to StreamBeast", "Links OBS Remote and fetches your SRT Bridge stream key automatically."},
 	{"SRT location", "Choose your SRT location",
 	 "Pick the StreamBeast server closest to where you'll be streaming from."},
 	{"Phone setup", "Set up your phone",
 	 "Scan the QR codes with your phone camera to fill in your camera app and open OBS "
 	 "Remote."},
-	{"BRB scene", "Fallback / BRB scene",
-	 "What viewers see while your mobile connection is down."},
+	{"BRB scene", "Fallback / BRB scene", "What viewers see while your mobile connection is down."},
 	{"Review", "Review & apply", "Check what will be created in OBS, then click Finish."},
 };
 
@@ -87,8 +85,7 @@ QLabel *makeWarningLabel(const QString &text, QWidget *parent)
 
 SetupWizardDialog::SetupWizardDialog(StreamBeastAuthClient *authClient, const QString &apiBaseUrl,
 				     const QString &accountUsername, const QString &obsRemoteToken,
-				     const QString &existingStreamKey,
-				     const QString &existingRegionId,
+				     const QString &existingStreamKey, const QString &existingRegionId,
 				     const QString &existingClipDir, QWidget *parent)
 	: QDialog(parent),
 	  authClient_(authClient),
@@ -110,8 +107,7 @@ SetupWizardDialog::SetupWizardDialog(StreamBeastAuthClient *authClient, const QS
 			&SetupWizardDialog::onAuthStatusChanged);
 		connect(authClient_, &StreamBeastAuthClient::loginSucceeded, this,
 			&SetupWizardDialog::onAuthLoginSucceeded);
-		connect(authClient_, &StreamBeastAuthClient::loginFailed, this,
-			&SetupWizardDialog::onAuthLoginFailed);
+		connect(authClient_, &StreamBeastAuthClient::loginFailed, this, &SetupWizardDialog::onAuthLoginFailed);
 	}
 
 	refreshAccountStepUi();
@@ -141,12 +137,12 @@ void SetupWizardDialog::buildUi()
 	stepList_->setFixedWidth(180);
 	stepList_->setFrameShape(QFrame::NoFrame);
 	stepList_->setFocusPolicy(Qt::NoFocus);
-	stepList_->setStyleSheet(QStringLiteral(
-		"QListWidget { padding: 16px 8px; background: palette(alternate-base); }"
-		"QListWidget::item { padding: 9px 10px; border-radius: 6px; margin-bottom: 2px; }"
-		"QListWidget::item:selected { background: palette(highlight); "
-		"color: palette(highlighted-text); font-weight: 700; }"
-		"QListWidget::item:disabled { color: palette(mid); }"));
+	stepList_->setStyleSheet(
+		QStringLiteral("QListWidget { padding: 16px 8px; background: palette(alternate-base); }"
+			       "QListWidget::item { padding: 9px 10px; border-radius: 6px; margin-bottom: 2px; }"
+			       "QListWidget::item:selected { background: palette(highlight); "
+			       "color: palette(highlighted-text); font-weight: 700; }"
+			       "QListWidget::item:disabled { color: palette(mid); }"));
 	for (int i = 0; i < StepCount; ++i) {
 		stepList_->addItem(QString::fromUtf8(kSteps[i].navLabel));
 	}
@@ -163,8 +159,7 @@ void SetupWizardDialog::buildUi()
 	content->setSpacing(4);
 
 	stepTitleLabel_ = new QLabel(this);
-	stepTitleLabel_->setStyleSheet(
-		QStringLiteral("QLabel { font-size: 17px; font-weight: 700; }"));
+	stepTitleLabel_->setStyleSheet(QStringLiteral("QLabel { font-size: 17px; font-weight: 700; }"));
 	content->addWidget(stepTitleLabel_);
 
 	stepSubtitleLabel_ = new QLabel(this);
@@ -239,15 +234,14 @@ QWidget *SetupWizardDialog::buildSignInPage()
 
 	authSignInBtn_ = new QPushButton(QStringLiteral("Sign in with StreamBeast"), card);
 	authSignInBtn_->setMinimumHeight(36);
-	connect(authSignInBtn_, &QPushButton::clicked, this,
-		&SetupWizardDialog::onSignInButtonClicked);
+	connect(authSignInBtn_, &QPushButton::clicked, this, &SetupWizardDialog::onSignInButtonClicked);
 	cardLayout->addWidget(authSignInBtn_);
 
 	layout->addWidget(card);
-	layout->addWidget(makeHintLabel(
-		QStringLiteral("Your browser will open streambeast.app. After signing in, come back "
-			       "here — the wizard continues automatically."),
-		page));
+	layout->addWidget(
+		makeHintLabel(QStringLiteral("Your browser will open streambeast.app. After signing in, come back "
+					     "here — the wizard continues automatically."),
+			      page));
 	layout->addStretch(1);
 	return page;
 }
@@ -273,8 +267,7 @@ QWidget *SetupWizardDialog::buildSrtLocationPage()
 	for (int i = 0; i < static_cast<int>(regions.size()); ++i) {
 		const auto &region = regions[static_cast<size_t>(i)];
 		auto *radio = new QRadioButton(
-			QStringLiteral("%1  —  %2").arg(QString::fromUtf8(region.label),
-							QString::fromUtf8(region.host)),
+			QStringLiteral("%1  —  %2").arg(QString::fromUtf8(region.label), QString::fromUtf8(region.host)),
 			regionBox);
 		radio->setChecked(QString::fromUtf8(region.id) == QString::fromUtf8(initial.id));
 		regionGroup_->addButton(radio, i);
@@ -285,18 +278,17 @@ QWidget *SetupWizardDialog::buildSrtLocationPage()
 			refreshSrtInfoUi();
 		}
 	});
-	regionLayout->addWidget(makeHintLabel(
-		QStringLiteral("Your phone and OBS must use the <b>same</b> location. Pick the one "
-			       "closest to where you'll be streaming from for the lowest latency."),
-		regionBox));
+	regionLayout->addWidget(
+		makeHintLabel(QStringLiteral("Your phone and OBS must use the <b>same</b> location. Pick the one "
+					     "closest to where you'll be streaming from for the lowest latency."),
+			      regionBox));
 	layout->addWidget(regionBox);
 
 	auto *obsBox = new QGroupBox(QStringLiteral("OBS Scene"), page);
 	auto *obsLayout = new QVBoxLayout(obsBox);
 	obsLayout->setSpacing(8);
 
-	installSrtCheck_ = new QCheckBox(
-		QStringLiteral("Create the IRL scene and SRT Media Source for me"), obsBox);
+	installSrtCheck_ = new QCheckBox(QStringLiteral("Create the IRL scene and SRT Media Source for me"), obsBox);
 	installSrtCheck_->setChecked(true);
 	connect(installSrtCheck_, &QCheckBox::toggled, this, [this](bool) { refreshSrtInfoUi(); });
 	obsLayout->addWidget(installSrtCheck_);
@@ -305,12 +297,12 @@ QWidget *SetupWizardDialog::buildSrtLocationPage()
 	obsLayout->addWidget(srtSourceSummaryLabel_);
 	layout->addWidget(obsBox);
 
-	missingKeyWarningLabel_ = makeWarningLabel(
-		QStringLiteral("No SRT Bridge stream key was found on your StreamBeast account yet. "
-			       "Generate one at <a href=\"https://streambeast.app/tools/irl-obs\" "
-			       "style=\"color:#facc15;\">streambeast.app/tools/irl-obs</a>, then go "
-			       "back to <b>Sign in</b> and sign in again."),
-		page);
+	missingKeyWarningLabel_ =
+		makeWarningLabel(QStringLiteral("No SRT Bridge stream key was found on your StreamBeast account yet. "
+						"Generate one at <a href=\"https://streambeast.app/tools/irl-obs\" "
+						"style=\"color:#facc15;\">streambeast.app/tools/irl-obs</a>, then go "
+						"back to <b>Sign in</b> and sign in again."),
+				 page);
 	missingKeyWarningLabel_->setVisible(false);
 	layout->addWidget(missingKeyWarningLabel_);
 
@@ -379,8 +371,7 @@ QWidget *SetupWizardDialog::buildSrtPhoneCard(QWidget *parent)
 	qrRow->addStretch(1);
 	srtQr_ = new QrCodeWidget(box);
 	srtQr_->setFixedSize(190, 190);
-	srtQr_->setConcealedText(
-		QStringLiteral("Contains your private stream key.\n\nClick to show QR code"));
+	srtQr_->setConcealedText(QStringLiteral("Contains your private stream key.\n\nClick to show QR code"));
 	srtQr_->setPlaceholderText(QStringLiteral("No stream key yet"));
 	qrRow->addWidget(srtQr_);
 	qrRow->addStretch(1);
@@ -395,8 +386,7 @@ QWidget *SetupWizardDialog::buildSrtPhoneCard(QWidget *parent)
 	showSrtQrBtn_ = new QPushButton(QStringLiteral("Show QR code"), box);
 	showSrtQrBtn_->setCheckable(true);
 	connect(showSrtQrBtn_, &QPushButton::toggled, this, [this](bool) { refreshSrtQrUi(); });
-	connect(srtQr_, &QrCodeWidget::revealRequested, this,
-		[this]() { showSrtQrBtn_->setChecked(true); });
+	connect(srtQr_, &QrCodeWidget::revealRequested, this, [this]() { showSrtQrBtn_->setChecked(true); });
 	layout->addWidget(showSrtQrBtn_, 0, Qt::AlignHCenter);
 
 	// Manual copy fallback
@@ -408,9 +398,8 @@ QWidget *SetupWizardDialog::buildSrtPhoneCard(QWidget *parent)
 	srtUrlEdit_ = new QLineEdit(box);
 	srtUrlEdit_->setReadOnly(true);
 	copySrtUrlBtn_ = new QPushButton(QStringLiteral("Copy"), box);
-	connect(copySrtUrlBtn_, &QPushButton::clicked, this, [this]() {
-		copyToClipboardWithFeedback(srtUrlEdit_->text(), copySrtUrlBtn_);
-	});
+	connect(copySrtUrlBtn_, &QPushButton::clicked, this,
+		[this]() { copyToClipboardWithFeedback(srtUrlEdit_->text(), copySrtUrlBtn_); });
 	srtRow->addWidget(srtUrlEdit_, 1);
 	srtRow->addWidget(copySrtUrlBtn_);
 	credsForm->addRow(QStringLiteral("URL:"), srtRow);
@@ -438,12 +427,12 @@ QWidget *SetupWizardDialog::buildSrtPhoneCard(QWidget *parent)
 	credsForm->addRow(QStringLiteral("streamid:"), idRow);
 	layout->addLayout(credsForm);
 
-	layout->addWidget(makeHintLabel(
-		QStringLiteral("<b>IRL Pro:</b> Settings &rarr; Connections &rarr; New Connection, "
-			       "name it <i>StreamBeast IRL</i>. Scan <b>Server URL</b> into "
-			       "<i>URL</i>, then <b>Stream ID</b> into <i>streamid</i>.<br>"
-			       "<b>Larix / Moblin:</b> scan <b>Full URL</b> into the connection URL."),
-		box));
+	layout->addWidget(
+		makeHintLabel(QStringLiteral("<b>IRL Pro:</b> Settings &rarr; Connections &rarr; New Connection, "
+					     "name it <i>StreamBeast IRL</i>. Scan <b>Server URL</b> into "
+					     "<i>URL</i>, then <b>Stream ID</b> into <i>streamid</i>.<br>"
+					     "<b>Larix / Moblin:</b> scan <b>Full URL</b> into the connection URL."),
+			      box));
 	layout->addStretch(1);
 	return box;
 }
@@ -454,10 +443,10 @@ QWidget *SetupWizardDialog::buildObsRemotePhoneCard(QWidget *parent)
 	auto *layout = new QVBoxLayout(box);
 	layout->setSpacing(8);
 
-	layout->addWidget(makeHintLabel(
-		QStringLiteral("Switch scenes, start/stop the stream and control audio from your "
-			       "phone."),
-		box));
+	layout->addWidget(
+		makeHintLabel(QStringLiteral("Switch scenes, start/stop the stream and control audio from your "
+					     "phone."),
+			      box));
 
 	auto *qrRow = new QHBoxLayout();
 	qrRow->addStretch(1);
@@ -477,9 +466,8 @@ QWidget *SetupWizardDialog::buildObsRemotePhoneCard(QWidget *parent)
 	remoteUrlEdit_ = new QLineEdit(obsRemotePhoneUrl(), box);
 	remoteUrlEdit_->setReadOnly(true);
 	copyRemoteUrlBtn_ = new QPushButton(QStringLiteral("Copy"), box);
-	connect(copyRemoteUrlBtn_, &QPushButton::clicked, this, [this]() {
-		copyToClipboardWithFeedback(remoteUrlEdit_->text(), copyRemoteUrlBtn_);
-	});
+	connect(copyRemoteUrlBtn_, &QPushButton::clicked, this,
+		[this]() { copyToClipboardWithFeedback(remoteUrlEdit_->text(), copyRemoteUrlBtn_); });
 	auto *openBtn = new QPushButton(QStringLiteral("Open"), box);
 	openBtn->setToolTip(QStringLiteral("Open OBS Remote in your browser"));
 	connect(openBtn, &QPushButton::clicked, this,
@@ -489,10 +477,10 @@ QWidget *SetupWizardDialog::buildObsRemotePhoneCard(QWidget *parent)
 	layout->addWidget(remoteUrlEdit_);
 	layout->addLayout(urlRow);
 
-	layout->addWidget(makeHintLabel(
-		QStringLiteral("Sign in on your phone with the same StreamBeast account. OBS Remote is "
-			       "turned on in this plugin automatically after you finish."),
-		box));
+	layout->addWidget(
+		makeHintLabel(QStringLiteral("Sign in on your phone with the same StreamBeast account. OBS Remote is "
+					     "turned on in this plugin automatically after you finish."),
+			      box));
 	layout->addStretch(1);
 	return box;
 }
@@ -527,8 +515,8 @@ QWidget *SetupWizardDialog::buildFallbackPage()
 	brbLayout->setContentsMargins(22, 0, 0, 0);
 	brbLayout->setSpacing(8);
 
-	setupRandomClipsCheck_ = new QCheckBox(
-		QStringLiteral("Play random video clips on the BRB scene"), brbOptionsContainer_);
+	setupRandomClipsCheck_ =
+		new QCheckBox(QStringLiteral("Play random video clips on the BRB scene"), brbOptionsContainer_);
 	setupRandomClipsCheck_->setChecked(true);
 	connect(setupRandomClipsCheck_, &QCheckBox::toggled, this, [this](bool checked) {
 		clipFolderContainer_->setEnabled(checked);
@@ -544,11 +532,9 @@ QWidget *SetupWizardDialog::buildFallbackPage()
 	auto *dirRow = new QHBoxLayout();
 	clipDirEdit_ = new QLineEdit(clipDirectory_, clipFolderContainer_);
 	clipDirEdit_->setPlaceholderText(QStringLiteral("Folder with your video clips"));
-	connect(clipDirEdit_, &QLineEdit::textChanged, this,
-		[this](const QString &) { refreshFallbackWarnings(); });
+	connect(clipDirEdit_, &QLineEdit::textChanged, this, [this](const QString &) { refreshFallbackWarnings(); });
 	browseClipDirBtn_ = new QPushButton(QStringLiteral("Browse..."), clipFolderContainer_);
-	connect(browseClipDirBtn_, &QPushButton::clicked, this,
-		&SetupWizardDialog::onBrowseClipDirClicked);
+	connect(browseClipDirBtn_, &QPushButton::clicked, this, &SetupWizardDialog::onBrowseClipDirClicked);
 	dirRow->addWidget(clipDirEdit_, 1);
 	dirRow->addWidget(browseClipDirBtn_);
 	folderLayout->addLayout(dirRow);
@@ -556,10 +542,10 @@ QWidget *SetupWizardDialog::buildFallbackPage()
 	clipWarningLabel_ = makeWarningLabel(QString(), clipFolderContainer_);
 	folderLayout->addWidget(clipWarningLabel_);
 
-	folderLayout->addWidget(makeHintLabel(
-		QStringLiteral("Supports .mp4, .mkv, .mov, .webm, .flv, .ts and more. Clips shuffle "
-			       "without repeating."),
-		clipFolderContainer_));
+	folderLayout->addWidget(
+		makeHintLabel(QStringLiteral("Supports .mp4, .mkv, .mov, .webm, .flv, .ts and more. Clips shuffle "
+					     "without repeating."),
+			      clipFolderContainer_));
 
 	brbLayout->addWidget(clipFolderContainer_);
 	boxLayout->addWidget(brbOptionsContainer_);
@@ -588,10 +574,10 @@ QWidget *SetupWizardDialog::buildReviewPage()
 	boxLayout->addWidget(reviewLabel_);
 	layout->addWidget(box);
 
-	layout->addWidget(makeHintLabel(
-		QStringLiteral("Click any step on the left to change it. Existing scenes and sources "
-			       "with the same names are updated, not duplicated."),
-		page));
+	layout->addWidget(
+		makeHintLabel(QStringLiteral("Click any step on the left to change it. Existing scenes and sources "
+					     "with the same names are updated, not duplicated."),
+			      page));
 	layout->addStretch(1);
 	return page;
 }
@@ -625,37 +611,31 @@ void SetupWizardDialog::refreshAccountStepUi(const QString &overrideStatus, bool
 	const bool inProgress = authClient_ && authClient_->isInProgress();
 
 	if (inProgress) {
-		authStatusLabel_->setText(overrideStatus.isEmpty()
-						  ? QStringLiteral("Waiting for browser sign-in...")
-						  : overrideStatus);
-		authStatusLabel_->setStyleSheet(
-			QStringLiteral("QLabel { color: #facc15; font-weight: 600; }"));
-		authDetailLabel_->setText(QStringLiteral(
-			"Complete sign-in in your web browser, then return to OBS Studio."));
+		authStatusLabel_->setText(overrideStatus.isEmpty() ? QStringLiteral("Waiting for browser sign-in...")
+								   : overrideStatus);
+		authStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #facc15; font-weight: 600; }"));
+		authDetailLabel_->setText(
+			QStringLiteral("Complete sign-in in your web browser, then return to OBS Studio."));
 		authSignInBtn_->setText(QStringLiteral("Cancel Sign-In"));
 		authSignInBtn_->setVisible(true);
 	} else if (isSignedIn()) {
 		authStatusLabel_->setText(QStringLiteral("✓ Signed in as %1").arg(accountUsername_));
-		authStatusLabel_->setStyleSheet(
-			QStringLiteral("QLabel { color: #4ade80; font-weight: 700; }"));
+		authStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #4ade80; font-weight: 700; }"));
 		authDetailLabel_->setText(
-			streamKey_.isEmpty()
-				? QStringLiteral("OBS Remote is linked, but no SRT Bridge key was found.")
-				: QStringLiteral("OBS Remote and your SRT Bridge key are ready."));
+			streamKey_.isEmpty() ? QStringLiteral("OBS Remote is linked, but no SRT Bridge key was found.")
+					     : QStringLiteral("OBS Remote and your SRT Bridge key are ready."));
 		authSignInBtn_->setText(QStringLiteral("Sign in again"));
 		authSignInBtn_->setVisible(true);
 	} else {
 		if (!overrideStatus.isEmpty()) {
 			authStatusLabel_->setText(overrideStatus);
 			authStatusLabel_->setStyleSheet(
-				isError ? QStringLiteral("QLabel { color: #f87171; font-weight: 600; }")
-					: QString());
+				isError ? QStringLiteral("QLabel { color: #f87171; font-weight: 600; }") : QString());
 		} else {
 			authStatusLabel_->setText(QStringLiteral("Not signed in"));
 			authStatusLabel_->setStyleSheet(QStringLiteral("QLabel { font-weight: 600; }"));
 		}
-		authDetailLabel_->setText(
-			QStringLiteral("Sign in to unlock the rest of the setup steps."));
+		authDetailLabel_->setText(QStringLiteral("Sign in to unlock the rest of the setup steps."));
 		authSignInBtn_->setText(QStringLiteral("Sign in with StreamBeast"));
 		authSignInBtn_->setVisible(true);
 	}
@@ -713,8 +693,7 @@ void SetupWizardDialog::refreshSrtQrUi()
 		secret = true;
 		break;
 	case QrFullUrl:
-		payload = key.empty() ? QString()
-				      : QString::fromStdString(buildSrtPublishUrl(region, key));
+		payload = key.empty() ? QString() : QString::fromStdString(buildSrtPublishUrl(region, key));
 		caption = QStringLiteral("Paste into the connection <b>URL</b> (Larix / Moblin)");
 		secret = true;
 		break;
@@ -728,15 +707,13 @@ void SetupWizardDialog::refreshSrtQrUi()
 	const bool revealed = showSrtQrBtn_ && showSrtQrBtn_->isChecked();
 	srtQr_->setPayload(payload);
 	srtQr_->setConcealed(secret && !revealed);
-	srtQrCaptionLabel_->setText(payload.isEmpty()
-					    ? QStringLiteral("Sign in with a StreamBeast account that "
-							     "has an SRT Bridge key.")
-					    : caption);
+	srtQrCaptionLabel_->setText(payload.isEmpty() ? QStringLiteral("Sign in with a StreamBeast account that "
+								       "has an SRT Bridge key.")
+						      : caption);
 
 	if (showSrtQrBtn_) {
 		showSrtQrBtn_->setVisible(secret && !payload.isEmpty());
-		showSrtQrBtn_->setText(revealed ? QStringLiteral("Hide QR code")
-						: QStringLiteral("Show QR code"));
+		showSrtQrBtn_->setText(revealed ? QStringLiteral("Hide QR code") : QStringLiteral("Show QR code"));
 	}
 }
 
@@ -776,10 +753,9 @@ void SetupWizardDialog::refreshReviewUi()
 
 	if (installSrtCheck_->isChecked()) {
 		rows << QStringLiteral("%1 Scene <b>IRL</b> with SRT Media Source <b>IRL PRO</b>")
-				.arg(streamKey_.isEmpty() ? warn : ok) +
-				(streamKey_.isEmpty()
-					 ? QStringLiteral(" — <i>no stream key yet, add it later</i>")
-					 : QString());
+					.arg(streamKey_.isEmpty() ? warn : ok) +
+				(streamKey_.isEmpty() ? QStringLiteral(" — <i>no stream key yet, add it later</i>")
+						      : QString());
 	} else {
 		rows << QStringLiteral("%1 Keep my existing SRT scene / source").arg(skip);
 	}
@@ -788,12 +764,11 @@ void SetupWizardDialog::refreshReviewUi()
 		rows << QStringLiteral("%1 Scene <b>BRB</b> as Fallback").arg(ok);
 		if (setupRandomClipsCheck_->isChecked()) {
 			const QString dir = clipDirEdit_->text().trimmed();
-			rows << (dir.isEmpty()
-					 ? QStringLiteral("%1 Random clip player — <i>no folder chosen "
-							  "yet</i>")
-						   .arg(warn)
-					 : QStringLiteral("%1 Random clip player from <b>%2</b>")
-						   .arg(ok, dir.toHtmlEscaped()));
+			rows << (dir.isEmpty() ? QStringLiteral("%1 Random clip player — <i>no folder chosen "
+								"yet</i>")
+							 .arg(warn)
+					       : QStringLiteral("%1 Random clip player from <b>%2</b>")
+							 .arg(ok, dir.toHtmlEscaped()));
 		}
 	} else {
 		rows << QStringLiteral("%1 No BRB scene").arg(skip);
@@ -863,11 +838,10 @@ void SetupWizardDialog::onAuthLoginFailed(const QString &errorMessage)
 
 void SetupWizardDialog::onBrowseClipDirClicked()
 {
-	const QString initialDir = clipDirEdit_->text().trimmed().isEmpty()
-					   ? QDir::homePath()
-					   : clipDirEdit_->text().trimmed();
-	const QString chosen = QFileDialog::getExistingDirectory(
-		this, QStringLiteral("Select Random Clips Folder"), initialDir);
+	const QString initialDir = clipDirEdit_->text().trimmed().isEmpty() ? QDir::homePath()
+									    : clipDirEdit_->text().trimmed();
+	const QString chosen =
+		QFileDialog::getExistingDirectory(this, QStringLiteral("Select Random Clips Folder"), initialDir);
 	if (!chosen.isEmpty()) {
 		clipDirEdit_->setText(chosen);
 	}
@@ -935,9 +909,8 @@ void SetupWizardDialog::updateStepUi()
 			QListWidgetItem *item = stepList_->item(i);
 			const bool reachable = (i == StepSignIn) || signedIn;
 			const bool done = (i == StepSignIn) ? signedIn : (reachable && i < idx);
-			item->setText(QStringLiteral("%1  %2").arg(
-				done ? QStringLiteral("✓") : QString::number(i + 1),
-				QString::fromUtf8(kSteps[i].navLabel)));
+			item->setText(QStringLiteral("%1  %2").arg(done ? QStringLiteral("✓") : QString::number(i + 1),
+								   QString::fromUtf8(kSteps[i].navLabel)));
 			Qt::ItemFlags flags = item->flags();
 			flags.setFlag(Qt::ItemIsEnabled, reachable);
 			flags.setFlag(Qt::ItemIsSelectable, reachable);
@@ -950,8 +923,7 @@ void SetupWizardDialog::updateStepUi()
 	if (idx == StepCount - 1) {
 		nextBtn_->setText(QStringLiteral("Finish && Apply"));
 	} else {
-		nextBtn_->setText(QStringLiteral("Next: %1  →")
-					  .arg(QString::fromUtf8(kSteps[idx + 1].navLabel)));
+		nextBtn_->setText(QStringLiteral("Next: %1  →").arg(QString::fromUtf8(kSteps[idx + 1].navLabel)));
 	}
 	nextBtn_->setEnabled(idx != StepSignIn || signedIn);
 }
@@ -963,8 +935,7 @@ SetupWizardResult SetupWizardDialog::resultData() const
 	res.streamKey = streamKey_.toStdString();
 	res.srtRegionId = selectedRegionId().toStdString();
 	res.setupBrbScene = setupBrbCheck_ && setupBrbCheck_->isChecked();
-	res.setupRandomClips =
-		res.setupBrbScene && setupRandomClipsCheck_ && setupRandomClipsCheck_->isChecked();
+	res.setupRandomClips = res.setupBrbScene && setupRandomClipsCheck_ && setupRandomClipsCheck_->isChecked();
 	if (res.setupRandomClips && clipDirEdit_) {
 		res.clipDirectory = clipDirEdit_->text().trimmed().toUtf8().toStdString();
 	}
