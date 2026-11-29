@@ -34,8 +34,11 @@ It monitors your StreamBeast IRL SRT feed inside OBS Studio and automatically sw
 - **Random Clips Player (Fallback / BRB)**
   - Automatically plays random video clips (`.mp4`, `.mkv`, `.mov`, `.webm`, `.flv`, `.ts`, `.avi`, and more) from a chosen directory on your **Fallback / BRB** scene when disconnected.
   - Shuffle-without-repeat mode cycles through every clip before repeating and avoids back-to-back repeats, plus a one-click **Create** button to add a configured Media Source directly to your Fallback scene.
+- **One-Click StreamBeast Sign-In & Configure Wizard**
+  - Click **Sign in with StreamBeast** or launch the **Configure Wizard** in the OBS dock. Five clickable steps: sign in → pick your **SRT location** (US Central `srt.streambeast.app` or US East `ny.streambeast.app`) → **phone setup** with QR codes for the SRT URL / stream ID and for **OBS Remote** → **BRB** scene (`random clip player`) → review & apply.
+  - QR codes are generated offline in the plugin using [Nayuki's QR Code generator](https://github.com/nayuki/QR-Code-generator) (MIT). QR codes that contain your stream key stay hidden until you click to show them.
 - **Native OBS Remote Bridge**
-  - Connect directly to **[StreamBeast OBS Remote](https://streambeast.app/tools/obs-remote)** by pasting your OBS Overlay URL — no Browser Source overlay or OBS WebSocket password required.
+  - Connects directly to **[StreamBeast OBS Remote](https://streambeast.app/tools/obs-remote)** once signed in (or by pasting your OBS Overlay URL) — no Browser Source overlay or OBS WebSocket password required.
   - Remotely switch scenes, start/stop streaming, recording, and replay buffer, toggle scene item visibility, adjust audio mixer mute/volume, and stream live OBS telemetry.
 
 ---
@@ -68,6 +71,7 @@ It monitors your StreamBeast IRL SRT feed inside OBS Studio and automatically sw
 This repository contains the complete plugin source code so anyone can inspect how it operates:
 
 - **External Network Requests:**
+  - When signing in via **Sign in with StreamBeast**: opens `https://streambeast.app/auth/obs-plugin` in your default browser with a PKCE challenge and loopback callback (`http://127.0.0.1:<ephemeral-port>/callback`), then exchanges the one-time authorization code via `POST https://streambeast.app/api/obs-remote/plugin-auth/exchange`.
   - When StreamBeast API monitoring is enabled: `POST https://streambeast.app/api/srt/plugin-status` with JSON `{"streamKey":"<key>"}` (3-second timeout).
   - When **OBS Remote** is enabled: persistent SSE stream `GET https://streambeast.app/api/obs-remote/overlay/events?token=<token>` and state updates `POST https://streambeast.app/api/obs-remote/overlay/state`.
 - **Local Persistence:** Plugin configuration is stored locally in OBS scene collection data and the OBS plugin config directory (`config.json`). No data is sent to any third party.

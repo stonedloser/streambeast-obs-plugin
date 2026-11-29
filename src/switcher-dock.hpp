@@ -12,7 +12,9 @@ the Free Software Foundation; either version 2 of the License, or
 
 #include "clip-player.hpp"
 #include "obs-remote-client.hpp"
+#include "setup-wizard.hpp"
 #include "streambeast-api.hpp"
+#include "streambeast-auth.hpp"
 #include "switcher-core.hpp"
 
 #include <QWidget>
@@ -41,6 +43,9 @@ public:
 	explicit SwitcherDock(QWidget *parent = nullptr);
 	~SwitcherDock() override;
 
+	QSize sizeHint() const override;
+	QSize minimumSizeHint() const override;
+
 	void onObsFinishedLoading();
 	void onObsExiting();
 	void onObsStateChanged();
@@ -67,8 +72,16 @@ private slots:
 	void onObsRemoteCommandReceived(const QString &requestType,
 					const QJsonObject &requestData);
 
+	void onSignInClicked();
+	void onSignOutClicked();
+	void onSetupWizardClicked();
+	void onAuthStatusChanged(const QString &statusText);
+	void onAuthLoginSucceeded(const StreamBeastAuthResult &result);
+	void onAuthLoginFailed(const QString &errorMessage);
+
 private:
 	void buildUi();
+	void buildAccountBar(QVBoxLayout *rootLayout);
 	void buildAutoSceneTab(QTabWidget *tabs);
 	void buildAutoSceneSettings(QWidget *parentPage, QVBoxLayout *parentLayout);
 	void buildClipsTab(QTabWidget *tabs);
@@ -105,6 +118,8 @@ private:
 	void pushObsRemoteState(int64_t nowMs);
 	QJsonObject buildObsRemoteStateSnapshot(int64_t nowMs);
 	void updateObsRemoteStatusUi();
+	void updateAccountUi(const QString &overrideStatus = QString());
+	void applySetupWizardResult(const SetupWizardResult &result);
 
 	SwitcherConfig config_;
 	SrtSwitcherEngine engine_;
@@ -112,6 +127,7 @@ private:
 	RandomClipSelector clipSelector_;
 	StreamBeastApiClient *apiClient_ = nullptr;
 	ObsRemoteClient *obsRemoteClient_ = nullptr;
+	StreamBeastAuthClient *authClient_ = nullptr;
 	QTimer *tickTimer_ = nullptr;
 	struct os_cpu_usage_info *cpuUsageInfo_ = nullptr;
 
@@ -142,6 +158,12 @@ private:
 	int64_t lastRemoteStreamSampleMs_ = 0;
 	int remoteBitrateKbps_ = 0;
 	int64_t remoteStreamStartMs_ = 0;
+
+	// Account bar widgets
+	QLabel *accountStatusLabel_ = nullptr;
+	QPushButton *signInBtn_ = nullptr;
+	QPushButton *signOutBtn_ = nullptr;
+	QPushButton *setupWizardBtn_ = nullptr;
 
 	// Monitor tab widgets
 	QLabel *badgeLabel_ = nullptr;
@@ -189,14 +211,13 @@ private:
 
 	QCheckBox *onlyStreamingCheck_ = nullptr;
 	QCheckBox *onlyManagedScenesCheck_ = nullptr;
+	QCheckBox *autoSwitchOnStartCheck_ = nullptr;
 	QCheckBox *autoReturnCheck_ = nullptr;
 	QCheckBox *autoRestartCheck_ = nullptr;
 
 	// OBS Remote tab widgets
 	QPushButton *obsRemoteToggleBtn_ = nullptr;
 	QLabel *obsRemoteStatusLabel_ = nullptr;
-	QLineEdit *obsRemoteTokenEdit_ = nullptr;
-	QPushButton *obsRemoteShowTokenBtn_ = nullptr;
 	QPushButton *testObsRemoteBtn_ = nullptr;
 	QLabel *obsRemoteTestLabel_ = nullptr;
 };

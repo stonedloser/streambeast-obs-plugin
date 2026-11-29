@@ -7,7 +7,7 @@ if(BUILD_PLUGIN)
   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
   project(${_name} VERSION ${_version})
 else()
-  project(streambeast-srt-switcher-tests VERSION 1.2.0 LANGUAGES CXX)
+  project(streambeast-srt-switcher-tests VERSION 1.3.0 LANGUAGES CXX)
 endif()
 
 option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" ON)
@@ -74,6 +74,14 @@ if(BUILD_PLUGIN)
       src/obs-remote-client.hpp
       src/streambeast-api.cpp
       src/streambeast-api.hpp
+      src/streambeast-auth.cpp
+      src/streambeast-auth.hpp
+      src/setup-wizard.cpp
+      src/setup-wizard.hpp
+      src/qr-code-widget.cpp
+      src/qr-code-widget.hpp
+      src/third_party/qrcodegen/qrcodegen.cpp
+      src/third_party/qrcodegen/qrcodegen.hpp
       src/switcher-dock.cpp
       src/switcher-dock.hpp
   )

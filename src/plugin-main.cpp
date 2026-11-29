@@ -14,6 +14,8 @@ the Free Software Foundation; either version 2 of the License, or
 #include <obs-module.h>
 #include <plugin-support.h>
 
+#include <QDockWidget>
+#include <QMainWindow>
 #include <QPointer>
 #include <QWidget>
 
@@ -69,7 +71,12 @@ void onToolsMenuClicked(void *)
 	if (!g_dock)
 		return;
 
-	if (QWidget *parent = g_dock->parentWidget()) {
+	if (auto *dockWidget = qobject_cast<QDockWidget *>(g_dock->parentWidget())) {
+		dockWidget->setVisible(true);
+		dockWidget->show();
+		dockWidget->raise();
+		dockWidget->activateWindow();
+	} else if (QWidget *parent = g_dock->parentWidget()) {
 		parent->show();
 		parent->raise();
 		parent->activateWindow();
@@ -92,6 +99,13 @@ bool obs_module_load(void)
 		delete g_dock;
 		g_dock = nullptr;
 		return false;
+	}
+
+	if (auto *dockWidget = qobject_cast<QDockWidget *>(g_dock->parentWidget())) {
+		dockWidget->setAllowedAreas(Qt::AllDockWidgetAreas);
+		dockWidget->setFeatures(QDockWidget::DockWidgetClosable |
+					QDockWidget::DockWidgetMovable |
+					QDockWidget::DockWidgetFloatable);
 	}
 
 	obs_frontend_add_tools_menu_item(obs_module_text("StreamBeast.MenuTools"),

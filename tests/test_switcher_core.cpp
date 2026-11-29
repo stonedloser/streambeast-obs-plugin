@@ -50,6 +50,27 @@ static void test_url_and_key_extraction()
 	assert(normalizeApiBaseUrl("  ") == "https://streambeast.app");
 }
 
+static void test_srt_ingest_regions()
+{
+	assert(srtIngestRegions().size() == 2);
+	assert(std::string(findSrtIngestRegion("us-east").host) == "ny.streambeast.app");
+	assert(std::string(findSrtIngestRegion("NY.streambeast.app").id) == "us-east");
+	assert(std::string(findSrtIngestRegion("bogus").id) == "us-central");
+	assert(std::string(detectSrtIngestRegionFromUrl(
+				   "srt://ny.streambeast.app:8890?streamid=read:Key12345678")
+				   .id) == "us-east");
+	assert(std::string(detectSrtIngestRegionFromUrl("srt://srt.streambeast.app:8890").id) ==
+	       "us-central");
+
+	const auto east = findSrtIngestRegion("us-east");
+	assert(buildSrtServerUrl(east) == "srt://ny.streambeast.app:8890");
+	assert(buildSrtReadUrl(east, "Key12345678") ==
+	       "srt://ny.streambeast.app:8890?streamid=read:Key12345678");
+	assert(buildSrtPublishUrl(east, "Key12345678") ==
+	       "srt://ny.streambeast.app:8890?streamid=publish:Key12345678");
+	assert(buildSrtReadUrl(east, "") == "srt://ny.streambeast.app:8890");
+}
+
 static SwitcherConfig defaultTestConfig()
 {
 	SwitcherConfig cfg;
@@ -224,6 +245,56 @@ static void test_safety_guards_and_local_only_mode()
 	assert(d.healthBadge == "LIVE");
 }
 
+static void test_auto_switch_to_live_on_srt_start()
+{
+	SrtSwitcherEngine engine;
+	SwitcherConfig cfg = defaultTestConfig();
+	cfg.autoSwitchToLiveOnSrtStart = true;
+
+	SignalSnapshot snap;
+	snap.currentSceneName = "Starting Soon"; // Non-managed scene
+	snap.mediaSourceFound = true;
+	snap.localMediaHealth = MediaHealth::Offline; // Inactive scene closed media source
+	snap.apiConfigured = true;
+	snap.apiReachable = true;
+	snap.apiIsLive = false;
+	snap.nowMs = 1000;
+
+	// While SRT is offline on Starting Soon -> stays STANDBY
+	auto d = engine.evaluate(snap, cfg);
+	assert(d.switchToSceneName.empty());
+	assert(d.healthBadge == "STANDBY");
+
+	// SRT goes live while on Starting Soon -> starts recoverDelayMs countdown to switch to Live
+	snap.apiIsLive = true;
+	snap.apiBitrateKbps = 4000;
+	snap.apiQuality = "excellent";
+	snap.nowMs = 2000;
+	d = engine.evaluate(snap, cfg);
+	assert(d.switchToSceneName.empty());
+	assert(d.healthBadge == "RECOVERING");
+
+	snap.nowMs = 4500; // 2500ms elapsed -> switches to Live + restarts closed media source
+	d = engine.evaluate(snap, cfg);
+	assert(d.switchToSceneName == "IRL Live");
+	assert(d.requestMediaRestart);
+	assert(d.healthBadge == "LIVE");
+
+	// Once on Live, if streamer manually switches to "Desktop" while SRT is still live,
+	// onlySwitchManagedScenes respects their manual scene switch
+	snap.currentSceneName = "IRL Live";
+	snap.localMediaHealth = MediaHealth::Playing;
+	snap.nowMs = 5000;
+	d = engine.evaluate(snap, cfg);
+	assert(d.switchToSceneName.empty());
+
+	snap.currentSceneName = "Desktop";
+	snap.nowMs = 6000;
+	d = engine.evaluate(snap, cfg);
+	assert(d.switchToSceneName.empty());
+	assert(d.healthBadge == "STANDBY");
+}
+
 static void test_random_clip_selector()
 {
 	assert(isSupportedVideoExtension("clip.mp4"));
@@ -309,14 +380,46 @@ static void test_obs_remote_token_and_sse()
 	assert(ev2[0].data == "{\"requestType\":\"StartStream\",\"requestData\":{}}");
 }
 
+static void test_oauth_callback_http_parser()
+{
+	// Valid callback with code and state
+	auto ok = parseOAuthCallbackHttpRequest(
+		"GET /callback?code=abc123def456&state=0123456789abcdef HTTP/1.1\r\n"
+		"Host: 127.0.0.1:54321\r\n\r\n");
+	assert(ok.isCallbackPath);
+	assert(ok.code == "abc123def456");
+	assert(ok.state == "0123456789abcdef");
+	assert(ok.error.empty());
+
+	// Error callback with percent-encoded and '+' spaces in description
+	auto denied = parseOAuthCallbackHttpRequest(
+		"GET /callback?error=access_denied&error_description=User+cancelled%20login&state=xyz HTTP/1.1\r\n\r\n");
+	assert(denied.isCallbackPath);
+	assert(denied.code.empty());
+	assert(denied.error == "access_denied");
+	assert(denied.errorDescription == "User cancelled login");
+	assert(denied.state == "xyz");
+
+	// Non-callback path (e.g., browser favicon request)
+	auto favicon = parseOAuthCallbackHttpRequest("GET /favicon.ico HTTP/1.1\r\n\r\n");
+	assert(!favicon.isCallbackPath);
+
+	// Non-GET request
+	auto postReq = parseOAuthCallbackHttpRequest("POST /callback?code=123 HTTP/1.1\r\n\r\n");
+	assert(!postReq.isCallbackPath);
+}
+
 int main()
 {
 	test_url_and_key_extraction();
+	test_srt_ingest_regions();
 	test_drop_debounce_and_recovery();
 	test_low_bitrate_and_hysteresis();
 	test_safety_guards_and_local_only_mode();
+	test_auto_switch_to_live_on_srt_start();
 	test_random_clip_selector();
 	test_obs_remote_token_and_sse();
+	test_oauth_callback_http_parser();
 	std::cout << "All StreamBeast IRL core tests passed!\n";
 	return 0;
 }

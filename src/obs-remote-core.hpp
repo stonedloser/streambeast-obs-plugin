@@ -20,12 +20,26 @@ struct SseEvent {
 	std::string data;
 };
 
+struct OAuthCallbackParams {
+	bool isCallbackPath = false;
+	std::string code;
+	std::string state;
+	std::string error;
+	std::string errorDescription;
+};
+
 /**
  * Extracts an OBS Remote token from an overlay URL
  * (e.g. "https://streambeast.app/overlay/obs-remote?token=<token>")
  * or returns a raw token if provided directly.
  */
 std::string extractObsRemoteToken(const std::string &input);
+
+/**
+ * Parses the first line of an HTTP GET request received on the local loopback
+ * OAuth callback server (e.g. "GET /callback?code=...&state=... HTTP/1.1\r\n...").
+ */
+OAuthCallbackParams parseOAuthCallbackHttpRequest(const std::string &httpRequest);
 
 /**
  * Incremental Server-Sent Events (SSE) parser for chunked HTTP responses.

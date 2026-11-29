@@ -12,8 +12,12 @@ the Free Software Foundation; either version 2 of the License, or
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace streambeast {
+
+constexpr int kStreamBeastSrtPort = 8890;
+constexpr const char *kDefaultSrtRegionId = "us-central";
 
 enum class MediaHealth {
 	Unknown,
@@ -35,12 +39,14 @@ struct SwitcherConfig {
 	bool enabled = true;
 	bool onlyWhenStreamingOrRecording = false;
 	bool onlySwitchManagedScenes = true;
+	bool autoSwitchToLiveOnSrtStart = true;
 	bool autoReturnToLive = true;
 	bool autoRestartMediaSource = true;
 	bool useStreamBeastApi = true;
 
 	std::string apiBaseUrl = "https://streambeast.app";
 	std::string streamKeyOverride;
+	std::string srtRegionId = kDefaultSrtRegionId;
 
 	std::string mediaSourceName;
 	std::string liveSceneName;
@@ -65,6 +71,7 @@ struct SwitcherConfig {
 
 	bool obsRemoteEnabled = false;
 	std::string obsRemoteToken;
+	std::string accountUsername;
 };
 
 struct SignalSnapshot {
@@ -106,6 +113,34 @@ bool isStreamBeastSrtUrl(const std::string &input);
  * Normalizes the base URL (strips trailing slashes).
  */
 std::string normalizeApiBaseUrl(const std::string &rawUrl);
+
+/**
+ * StreamBeast SRT ingest locations (mirrors INGEST_REGIONS on streambeast.app).
+ */
+struct SrtIngestRegion {
+	const char *id;
+	const char *label;
+	const char *host;
+};
+
+/** Returns all StreamBeast SRT ingest regions (first entry is the default). */
+const std::vector<SrtIngestRegion> &srtIngestRegions();
+
+/**
+ * Resolves a region id / alias / host (e.g. "us-east", "ny.streambeast.app") to a
+ * known region. Falls back to the default region for unknown input.
+ */
+SrtIngestRegion findSrtIngestRegion(const std::string &idOrHost);
+
+/** Detects the region used by an existing SRT URL (default region if unknown). */
+SrtIngestRegion detectSrtIngestRegionFromUrl(const std::string &srtUrl);
+
+/** "srt://<host>:8890" */
+std::string buildSrtServerUrl(const SrtIngestRegion &region);
+/** "srt://<host>:8890?streamid=read:<key>" (no query when key is empty). */
+std::string buildSrtReadUrl(const SrtIngestRegion &region, const std::string &key);
+/** "srt://<host>:8890?streamid=publish:<key>" (no query when key is empty). */
+std::string buildSrtPublishUrl(const SrtIngestRegion &region, const std::string &key);
 
 /**
  * Stateful hybrid SRT health evaluator and scene-switching state machine.
@@ -151,6 +186,8 @@ private:
 	int64_t lowBitrateSinceMs_ = -1;
 	int64_t lowBitrateRecoverSinceMs_ = -1;
 	int64_t lastRestartAttemptMs_ = -1;
+	bool wasFeedLive_ = false;
+	bool pendingAutoStartSwitch_ = false;
 };
 
 } // namespace streambeast

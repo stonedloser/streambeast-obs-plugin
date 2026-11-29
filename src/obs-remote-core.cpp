@@ -39,11 +39,15 @@ std::string toLower(const std::string &s)
 	return out;
 }
 
-std::string urlDecode(const std::string &s)
+std::string urlDecode(const std::string &s, bool plusAsSpace = false)
 {
 	std::string out;
 	out.reserve(s.size());
 	for (size_t i = 0; i < s.size(); ++i) {
+		if (plusAsSpace && s[i] == '+') {
+			out.push_back(' ');
+			continue;
+		}
 		if (s[i] == '%' && i + 2 < s.size()) {
 			auto hexVal = [](char c) -> int {
 				if (c >= '0' && c <= '9')
@@ -117,6 +121,66 @@ std::string extractObsRemoteToken(const std::string &input)
 	}
 
 	return {};
+}
+
+OAuthCallbackParams parseOAuthCallbackHttpRequest(const std::string &httpRequest)
+{
+	OAuthCallbackParams result;
+	size_t lineEnd = httpRequest.find('\n');
+	std::string firstLine =
+		(lineEnd != std::string::npos) ? httpRequest.substr(0, lineEnd) : httpRequest;
+	if (!firstLine.empty() && firstLine.back() == '\r') {
+		firstLine.pop_back();
+	}
+
+	std::istringstream lineStream(firstLine);
+	std::string method;
+	std::string target;
+	if (!(lineStream >> method >> target)) {
+		return result;
+	}
+	if (method != "GET") {
+		return result;
+	}
+
+	std::string path = target;
+	std::string query;
+	const size_t qPos = target.find('?');
+	if (qPos != std::string::npos) {
+		path = target.substr(0, qPos);
+		query = target.substr(qPos + 1);
+	}
+
+	if (path != "/callback" && path != "/callback/") {
+		return result;
+	}
+	result.isCallbackPath = true;
+
+	const size_t hashPos = query.find('#');
+	if (hashPos != std::string::npos) {
+		query = query.substr(0, hashPos);
+	}
+
+	std::istringstream qStream(query);
+	std::string param;
+	while (std::getline(qStream, param, '&')) {
+		const size_t eqPos = param.find('=');
+		if (eqPos == std::string::npos)
+			continue;
+		const std::string key = toLower(trimWs(param.substr(0, eqPos)));
+		const std::string val = urlDecode(param.substr(eqPos + 1), true);
+		if (key == "code") {
+			result.code = trimWs(val);
+		} else if (key == "state") {
+			result.state = trimWs(val);
+		} else if (key == "error") {
+			result.error = trimWs(val);
+		} else if (key == "error_description") {
+			result.errorDescription = trimWs(val);
+		}
+	}
+
+	return result;
 }
 
 void SseEventParser::reset()

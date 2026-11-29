@@ -117,6 +117,58 @@ bool isStreamBeastSrtUrl(const std::string &input)
 	       lower.find("streamid=read%3a") != std::string::npos;
 }
 
+const std::vector<SrtIngestRegion> &srtIngestRegions()
+{
+	// Keep in sync with INGEST_REGIONS on streambeast.app (multistreamManager.ts).
+	static const std::vector<SrtIngestRegion> regions = {
+		{"us-central", "US Central (Kansas City)", "srt.streambeast.app"},
+		{"us-east", "US East (New York)", "ny.streambeast.app"},
+	};
+	return regions;
+}
+
+SrtIngestRegion findSrtIngestRegion(const std::string &idOrHost)
+{
+	const auto &regions = srtIngestRegions();
+	const std::string needle = toLowerAscii(trimWhitespace(idOrHost));
+	if (needle == "ny" || needle == "new-york") {
+		return findSrtIngestRegion("us-east");
+	}
+	for (const auto &region : regions) {
+		if (needle == region.id || needle == region.host)
+			return region;
+	}
+	return regions.front();
+}
+
+SrtIngestRegion detectSrtIngestRegionFromUrl(const std::string &srtUrl)
+{
+	std::string lower = toLowerAscii(trimWhitespace(srtUrl));
+	const size_t schemePos = lower.find("://");
+	if (schemePos != std::string::npos) {
+		lower = lower.substr(schemePos + 3);
+	}
+	const size_t hostEnd = lower.find_first_of(":/?");
+	return findSrtIngestRegion(lower.substr(0, hostEnd));
+}
+
+std::string buildSrtServerUrl(const SrtIngestRegion &region)
+{
+	return std::string("srt://") + region.host + ":" + std::to_string(kStreamBeastSrtPort);
+}
+
+std::string buildSrtReadUrl(const SrtIngestRegion &region, const std::string &key)
+{
+	return key.empty() ? buildSrtServerUrl(region)
+			   : buildSrtServerUrl(region) + "?streamid=read:" + key;
+}
+
+std::string buildSrtPublishUrl(const SrtIngestRegion &region, const std::string &key)
+{
+	return key.empty() ? buildSrtServerUrl(region)
+			   : buildSrtServerUrl(region) + "?streamid=publish:" + key;
+}
+
 std::string extractStreamBeastKey(const std::string &input)
 {
 	std::string trimmed = trimWhitespace(input);
@@ -184,6 +236,8 @@ void SrtSwitcherEngine::reset()
 {
 	resetTimers();
 	lastRestartAttemptMs_ = -1;
+	wasFeedLive_ = false;
+	pendingAutoStartSwitch_ = false;
 }
 
 void SrtSwitcherEngine::resetTimers()
@@ -218,6 +272,8 @@ SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig
 		return EffectiveFeed::Unconfigured;
 	}
 
+	const bool onLive = !cfg.liveSceneName.empty() &&
+			    snap.currentSceneName == cfg.liveSceneName;
 	const bool onFallback = !cfg.fallbackSceneName.empty() &&
 				snap.currentSceneName == cfg.fallbackSceneName;
 	const bool onLowBitrate = !cfg.lowBitrateSceneName.empty() &&
@@ -253,9 +309,9 @@ SrtSwitcherEngine::classifyFeed(const SignalSnapshot &snap, const SwitcherConfig
 
 	// 2. Server API confirms publisher IS live
 	if (apiFresh && snap.apiIsLive) {
-		// Special case: OBS Media Source closed while sitting on Fallback scene
-		// (e.g., user has "Close file when inactive" enabled on the Media Source)
-		if (onFallback && snap.mediaSourceFound &&
+		// Special case: OBS Media Source closed while sitting on Fallback or another
+		// non-Live scene (e.g., user has "Close file when inactive" enabled on the Media Source)
+		if ((onFallback || (!onLive && !onLowBitrate)) && snap.mediaSourceFound &&
 		    (snap.localMediaHealth == MediaHealth::Offline ||
 		     snap.localMediaHealth == MediaHealth::Error ||
 		     snap.localMediaHealth == MediaHealth::Opening)) {
@@ -477,7 +533,10 @@ SwitcherDecision SrtSwitcherEngine::evaluateHealthy(const SignalSnapshot &snap,
 	}
 
 	lowBitrateRecoverSinceMs_ = -1;
-	if (!onLive && cfg.autoReturnToLive) {
+	if (!onLive && (cfg.autoSwitchToLiveOnSrtStart || cfg.autoReturnToLive)) {
+		if (needsRestart) {
+			maybeRequestRestart(snap, cfg, decision);
+		}
 		decision.desiredRole = TargetSceneRole::Live;
 		decision.switchToSceneName = cfg.liveSceneName;
 		decision.healthBadge = "LIVE";
@@ -521,15 +580,63 @@ SwitcherDecision SrtSwitcherEngine::evaluate(const SignalSnapshot &snap, const S
 		return decision;
 	}
 
+	bool needsRestart = false;
+	const EffectiveFeed feed = classifyFeed(snap, cfg, needsRestart);
+	const bool onFallback = snap.currentSceneName == cfg.fallbackSceneName;
+	const bool onLowBitrate = !cfg.lowBitrateSceneName.empty() &&
+				  snap.currentSceneName == cfg.lowBitrateSceneName;
+	const bool onLive = snap.currentSceneName == cfg.liveSceneName;
+	const bool feedIsLive =
+		(feed == EffectiveFeed::Healthy || feed == EffectiveFeed::LowBitrate);
+
+	if (!feedIsLive) {
+		wasFeedLive_ = false;
+		pendingAutoStartSwitch_ = false;
+	} else {
+		if (!wasFeedLive_) {
+			wasFeedLive_ = true;
+			if (cfg.autoSwitchToLiveOnSrtStart && !onLive) {
+				pendingAutoStartSwitch_ = true;
+			}
+		}
+		if (onLive) {
+			pendingAutoStartSwitch_ = false;
+		}
+	}
+
 	if (cfg.onlySwitchManagedScenes && !isManagedScene(snap.currentSceneName, cfg)) {
+		if (cfg.autoSwitchToLiveOnSrtStart && pendingAutoStartSwitch_ && feedIsLive) {
+			if (healthySinceMs_ < 0) {
+				healthySinceMs_ = snap.nowMs;
+			}
+			const int64_t elapsed = snap.nowMs - healthySinceMs_;
+			const bool toLowBitrate = (feed == EffectiveFeed::LowBitrate &&
+						   !cfg.lowBitrateSceneName.empty());
+			if (elapsed >= cfg.recoverDelayMs) {
+				pendingAutoStartSwitch_ = false;
+				decision.desiredRole = toLowBitrate ? TargetSceneRole::LowBitrate
+								    : TargetSceneRole::Live;
+				decision.switchToSceneName = toLowBitrate ? cfg.lowBitrateSceneName
+									  : cfg.liveSceneName;
+				if (needsRestart) {
+					maybeRequestRestart(snap, cfg, decision);
+				}
+				decision.healthBadge = toLowBitrate ? "DEGRADED" : "LIVE";
+				decision.statusSummary = "SRT went live — switching to Live";
+			} else {
+				decision.desiredRole = TargetSceneRole::None;
+				decision.healthBadge = "RECOVERING";
+				decision.statusSummary =
+					"SRT went live — switching to Live in " +
+					formatRemainingSec(cfg.recoverDelayMs - elapsed);
+			}
+			return decision;
+		}
 		resetTimers();
 		decision.healthBadge = "STANDBY";
 		decision.statusSummary = "Manual scene active (not managed)";
 		return decision;
 	}
-
-	bool needsRestart = false;
-	const EffectiveFeed feed = classifyFeed(snap, cfg, needsRestart);
 
 	if (feed == EffectiveFeed::Unconfigured) {
 		resetTimers();
@@ -537,11 +644,6 @@ SwitcherDecision SrtSwitcherEngine::evaluate(const SignalSnapshot &snap, const S
 		decision.statusSummary = "Select a StreamBeast SRT Media Source or Stream Key";
 		return decision;
 	}
-
-	const bool onFallback = snap.currentSceneName == cfg.fallbackSceneName;
-	const bool onLowBitrate = !cfg.lowBitrateSceneName.empty() &&
-				  snap.currentSceneName == cfg.lowBitrateSceneName;
-	const bool onLive = snap.currentSceneName == cfg.liveSceneName;
 
 	switch (feed) {
 	case EffectiveFeed::Down:
