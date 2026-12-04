@@ -8,6 +8,7 @@ the Free Software Foundation; either version 2 of the License, or
 (at your option) any later version.
 */
 
+#include "brand-theme.hpp"
 #include "switcher-dock.hpp"
 
 #include <obs-frontend-api.h>
@@ -101,6 +102,7 @@ bool obs_module_load(void)
 	}
 
 	if (auto *dockWidget = qobject_cast<QDockWidget *>(g_dock->parentWidget())) {
+		dockWidget->setWindowIcon(streambeast::brandAppIcon());
 		dockWidget->setAllowedAreas(Qt::AllDockWidgetAreas);
 		dockWidget->setFeatures(QDockWidget::DockWidgetClosable | QDockWidget::DockWidgetMovable |
 					QDockWidget::DockWidgetFloatable);

@@ -29,6 +29,7 @@ class QLabel;
 class QLineEdit;
 class QPushButton;
 class QSpinBox;
+class QStackedWidget;
 class QTabWidget;
 class QTimer;
 class QVBoxLayout;
@@ -57,16 +58,13 @@ private slots:
 	void onTick();
 	void onTelemetryUpdated(const ApiTelemetrySnapshot &snapshot, bool fromManualTest);
 	void onUiConfigChanged();
-	void onTestApiClicked();
-	void onRestartSourceClicked();
-	void onManualLiveClicked();
-	void onManualFallbackClicked();
 	void onBrowseClipDirClicked();
 	void onCreateClipSourceClicked();
 	void onNextClipClicked();
 	void onRescanClipsClicked();
 
 	void onTestObsRemoteClicked();
+	void onSaveObsWebSocketClicked();
 	void onObsRemoteConnectionChanged(bool connected, const QString &statusText);
 	void onObsRemoteTokenTested(bool ok, const QString &message);
 	void onObsRemoteCommandReceived(const QString &requestType, const QJsonObject &requestData);
@@ -80,6 +78,9 @@ private slots:
 
 private:
 	void buildUi();
+	QWidget *buildWelcomePage();
+	void dismissWelcomeScreen(bool openWizard);
+	void updateWelcomeScreenVisibility();
 	void buildAccountBar(QVBoxLayout *rootLayout);
 	void buildAutoSceneTab(QTabWidget *tabs);
 	void buildAutoSceneSettings(QWidget *parentPage, QVBoxLayout *parentLayout);
@@ -103,6 +104,8 @@ private:
 	void updateStatusUi(const SwitcherDecision &decision, MediaHealth localHealth, bool mediaFound,
 			    bool closeWhenInactive, const std::string &effectiveKey);
 	void reconfigureApiClient(const std::string &effectiveKey);
+	bool isSignedIn() const;
+	void syncHybridMonitoringState();
 
 	void rescanClipDirectory();
 	bool playNextRandomClip(int64_t nowMs, bool forcePlay);
@@ -115,6 +118,7 @@ private:
 	void pushObsRemoteState(int64_t nowMs);
 	QJsonObject buildObsRemoteStateSnapshot(int64_t nowMs);
 	void updateObsRemoteStatusUi();
+	void loadObsWebSocketUi();
 	void updateAccountUi(const QString &overrideStatus = QString());
 	void applySetupWizardResult(const SetupWizardResult &result);
 
@@ -131,6 +135,7 @@ private:
 	bool obsReady_ = false;
 	bool obsExiting_ = false;
 	bool updatingUi_ = false;
+	bool welcomeDismissedThisSession_ = false;
 
 	// Local media playback progress tracking for stall detection
 	int64_t lastMediaTime_ = -1;
@@ -155,6 +160,12 @@ private:
 	int64_t lastRemoteStreamSampleMs_ = 0;
 	int remoteBitrateKbps_ = 0;
 	int64_t remoteStreamStartMs_ = 0;
+
+	// Root stack & welcome screen widgets
+	QStackedWidget *rootStack_ = nullptr;
+	QWidget *welcomePage_ = nullptr;
+	QWidget *mainPage_ = nullptr;
+	QCheckBox *dontShowWelcomeCheck_ = nullptr;
 
 	// Account bar widgets
 	QLabel *accountStatusLabel_ = nullptr;
@@ -199,13 +210,6 @@ private:
 	QDoubleSpinBox *lowBitrateDelaySpin_ = nullptr;
 	QSpinBox *lowBitrateHysteresisSpin_ = nullptr;
 
-	QCheckBox *useApiCheck_ = nullptr;
-	QLineEdit *apiUrlEdit_ = nullptr;
-	QLineEdit *streamKeyEdit_ = nullptr;
-	QPushButton *showKeyBtn_ = nullptr;
-	QPushButton *testApiBtn_ = nullptr;
-	QLabel *apiStatusLabel_ = nullptr;
-
 	QCheckBox *onlyStreamingCheck_ = nullptr;
 	QCheckBox *onlyManagedScenesCheck_ = nullptr;
 	QCheckBox *autoSwitchOnStartCheck_ = nullptr;
@@ -217,6 +221,14 @@ private:
 	QLabel *obsRemoteStatusLabel_ = nullptr;
 	QPushButton *testObsRemoteBtn_ = nullptr;
 	QLabel *obsRemoteTestLabel_ = nullptr;
+
+	QCheckBox *obsWsEnabledCheck_ = nullptr;
+	QSpinBox *obsWsPortSpin_ = nullptr;
+	QLineEdit *obsWsPasswordEdit_ = nullptr;
+	QPushButton *obsWsShowPassBtn_ = nullptr;
+	QPushButton *obsWsGenPassBtn_ = nullptr;
+	QPushButton *obsWsSaveBtn_ = nullptr;
+	QLabel *obsWsStatusLabel_ = nullptr;
 };
 
 } // namespace streambeast

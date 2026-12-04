@@ -34,6 +34,7 @@ public:
 
 	void pushState(const QJsonObject &stateObj);
 	void testToken(const QString &baseUrl, const QString &token);
+	void syncWebSocketSettings(const QString &baseUrl, const QString &token, int port, const QString &password);
 
 	bool isConfigured() const { return enabled_ && !token_.isEmpty(); }
 	bool isConnected() const { return sseConnected_; }
@@ -43,6 +44,7 @@ signals:
 	void commandReceived(const QString &requestType, const QJsonObject &requestData);
 	void configReloadRequested();
 	void tokenTested(bool ok, const QString &message);
+	void webSocketSettingsSynced(bool ok, const QString &message);
 
 private slots:
 	void connectSse();
@@ -51,6 +53,7 @@ private:
 	void disconnectSse();
 	void abortStateReply();
 	void abortTestReply();
+	void abortWsSyncReply();
 	void handleSseReadyRead();
 	void handleSseFinished();
 
@@ -60,6 +63,7 @@ private:
 	QNetworkReply *sseReply_ = nullptr;
 	QNetworkReply *stateReply_ = nullptr;
 	QNetworkReply *testReply_ = nullptr;
+	QNetworkReply *wsSyncReply_ = nullptr;
 
 	SseEventParser sseParser_;
 

@@ -300,11 +300,11 @@ SrtSwitcherEngine::EffectiveFeed SrtSwitcherEngine::classifyFeed(const SignalSna
 
 	// 2. Server API confirms publisher IS live
 	if (apiFresh && snap.apiIsLive) {
-		// Special case: OBS Media Source closed while sitting on Fallback or another
+		// Special case: OBS Media Source closed or stalled while sitting on Fallback or another
 		// non-Live scene (e.g., user has "Close file when inactive" enabled on the Media Source)
 		if ((onFallback || (!onLive && !onLowBitrate)) && snap.mediaSourceFound &&
 		    (snap.localMediaHealth == MediaHealth::Offline || snap.localMediaHealth == MediaHealth::Error ||
-		     snap.localMediaHealth == MediaHealth::Opening)) {
+		     snap.localMediaHealth == MediaHealth::Opening || snap.localMediaHealth == MediaHealth::Stalled)) {
 			if (snap.apiQuality == "stalled") {
 				return EffectiveFeed::Down;
 			}
@@ -577,32 +577,31 @@ SwitcherDecision SrtSwitcherEngine::evaluate(const SignalSnapshot &snap, const S
 		}
 	}
 
-	if (cfg.onlySwitchManagedScenes && !isManagedScene(snap.currentSceneName, cfg)) {
-		if (cfg.autoSwitchToLiveOnSrtStart && pendingAutoStartSwitch_ && feedIsLive) {
-			if (healthySinceMs_ < 0) {
-				healthySinceMs_ = snap.nowMs;
-			}
-			const int64_t elapsed = snap.nowMs - healthySinceMs_;
-			const bool toLowBitrate =
-				(feed == EffectiveFeed::LowBitrate && !cfg.lowBitrateSceneName.empty());
-			if (elapsed >= cfg.recoverDelayMs) {
-				pendingAutoStartSwitch_ = false;
-				decision.desiredRole = toLowBitrate ? TargetSceneRole::LowBitrate
-								    : TargetSceneRole::Live;
-				decision.switchToSceneName = toLowBitrate ? cfg.lowBitrateSceneName : cfg.liveSceneName;
-				if (needsRestart) {
-					maybeRequestRestart(snap, cfg, decision);
-				}
-				decision.healthBadge = toLowBitrate ? "DEGRADED" : "LIVE";
-				decision.statusSummary = "SRT went live — switching to Live";
-			} else {
-				decision.desiredRole = TargetSceneRole::None;
-				decision.healthBadge = "RECOVERING";
-				decision.statusSummary = "SRT went live — switching to Live in " +
-							 formatRemainingSec(cfg.recoverDelayMs - elapsed);
-			}
-			return decision;
+	const bool onUnmanagedScene = !isManagedScene(snap.currentSceneName, cfg);
+	if (onUnmanagedScene && cfg.autoSwitchToLiveOnSrtStart && pendingAutoStartSwitch_ && feedIsLive) {
+		if (healthySinceMs_ < 0) {
+			healthySinceMs_ = snap.nowMs;
 		}
+		const int64_t elapsed = snap.nowMs - healthySinceMs_;
+		if (elapsed >= cfg.recoverDelayMs) {
+			pendingAutoStartSwitch_ = false;
+			decision.desiredRole = TargetSceneRole::Live;
+			decision.switchToSceneName = cfg.liveSceneName;
+			if (needsRestart) {
+				maybeRequestRestart(snap, cfg, decision);
+			}
+			decision.healthBadge = "LIVE";
+			decision.statusSummary = "SRT went live — switching to Live";
+		} else {
+			decision.desiredRole = TargetSceneRole::None;
+			decision.healthBadge = "RECOVERING";
+			decision.statusSummary =
+				"SRT went live — switching to Live in " + formatRemainingSec(cfg.recoverDelayMs - elapsed);
+		}
+		return decision;
+	}
+
+	if (cfg.onlySwitchManagedScenes && onUnmanagedScene) {
 		resetTimers();
 		decision.healthBadge = "STANDBY";
 		decision.statusSummary = "Manual scene active (not managed)";

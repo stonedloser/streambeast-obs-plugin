@@ -9,6 +9,7 @@ the Free Software Foundation; either version 2 of the License, or
 */
 
 #include "switcher-dock.hpp"
+#include "brand-theme.hpp"
 
 #include <plugin-support.h>
 #include <obs-frontend-api.h>
@@ -24,6 +25,7 @@ the Free Software Foundation; either version 2 of the License, or
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QJsonArray>
@@ -31,9 +33,11 @@ the Free Software Foundation; either version 2 of the License, or
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QRandomGenerator>
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSpinBox>
+#include <QStackedWidget>
 #include <QTabWidget>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -109,7 +113,7 @@ QString badgeStyleFor(const std::string &badge)
 				      "border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
 	}
 	if (badge == "RECOVERING") {
-		return QStringLiteral("QLabel { background: #1e3a8a; color: #93c5fd; border: 1px solid #3b82f6; "
+		return QStringLiteral("QLabel { background: #431407; color: #fdba74; border: 1px solid #FF5E1A; "
 				      "border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
 	}
 	if (badge == "OFFLINE") {
@@ -118,6 +122,73 @@ QString badgeStyleFor(const std::string &badge)
 	}
 	return QStringLiteral("QLabel { background: #27272a; color: #d4d4d8; border: 1px solid #52525b; "
 			      "border-radius: 4px; padding: 2px 8px; font-weight: 700; }");
+}
+
+QString obsWebSocketConfigPath()
+{
+	char *dir = obs_module_config_path("");
+	if (!dir)
+		return {};
+	QDir pluginDir(QString::fromUtf8(dir));
+	bfree(dir);
+	if (!pluginDir.cdUp())
+		return {};
+	return pluginDir.filePath(QStringLiteral("obs-websocket/config.json"));
+}
+
+ObsWebSocketConfig loadObsWebSocketConfig()
+{
+	ObsWebSocketConfig cfg;
+	const QString path = obsWebSocketConfigPath();
+	if (path.isEmpty())
+		return cfg;
+
+	const QByteArray pathUtf8 = path.toUtf8();
+	obs_data_t *data = obs_data_create_from_json_file_safe(pathUtf8.constData(), "bak");
+	if (!data)
+		return cfg;
+
+	cfg.configExists = true;
+	if (obs_data_has_user_value(data, "server_enabled"))
+		cfg.enabled = obs_data_get_bool(data, "server_enabled");
+	if (obs_data_has_user_value(data, "server_port")) {
+		const int port = static_cast<int>(obs_data_get_int(data, "server_port"));
+		if (port >= 1 && port <= 65535)
+			cfg.port = port;
+	}
+	if (obs_data_has_user_value(data, "server_password")) {
+		const char *pass = obs_data_get_string(data, "server_password");
+		cfg.password = pass ? std::string(pass) : std::string{};
+	}
+	obs_data_release(data);
+	return cfg;
+}
+
+bool saveObsWebSocketConfig(bool enabled, int port, const std::string &password)
+{
+	const QString path = obsWebSocketConfigPath();
+	if (path.isEmpty())
+		return false;
+
+	const QFileInfo fi(path);
+	QDir().mkpath(fi.absolutePath());
+
+	const QByteArray pathUtf8 = path.toUtf8();
+	obs_data_t *data = obs_data_create_from_json_file_safe(pathUtf8.constData(), "bak");
+	if (!data) {
+		data = obs_data_create();
+		obs_data_set_bool(data, "alerts_enabled", false);
+	}
+
+	obs_data_set_bool(data, "first_load", false);
+	obs_data_set_bool(data, "server_enabled", enabled);
+	obs_data_set_int(data, "server_port", std::clamp(port, 1, 65535));
+	obs_data_set_string(data, "server_password", password.c_str());
+	obs_data_set_bool(data, "auth_required", !password.empty());
+
+	const bool ok = obs_data_save_json_safe(data, pathUtf8.constData(), "tmp", "bak");
+	obs_data_release(data);
+	return ok;
 }
 
 } // namespace
@@ -138,6 +209,21 @@ SwitcherDock::SwitcherDock(QWidget *parent)
 	connect(obsRemoteClient_, &ObsRemoteClient::connectionChanged, this,
 		&SwitcherDock::onObsRemoteConnectionChanged);
 	connect(obsRemoteClient_, &ObsRemoteClient::tokenTested, this, &SwitcherDock::onObsRemoteTokenTested);
+	connect(obsRemoteClient_, &ObsRemoteClient::webSocketSettingsSynced, this,
+		[this](bool ok, const QString &message) {
+			obs_log(ok ? LOG_INFO : LOG_WARNING, "%s", message.toUtf8().constData());
+			if (obsWsSaveBtn_) {
+				obsWsSaveBtn_->setEnabled(true);
+			}
+			if (obsWsStatusLabel_) {
+				obsWsStatusLabel_->setText(
+					ok ? QStringLiteral("Saved & synced to StreamBeast (restart OBS to apply)")
+					   : QStringLiteral("Saved to OBS, sync failed: %1").arg(message));
+				obsWsStatusLabel_->setStyleSheet(
+					ok ? QStringLiteral("QLabel { color: #4ade80; font-size: 11px; }")
+					   : QStringLiteral("QLabel { color: #facc15; font-size: 11px; }"));
+			}
+		});
 	connect(obsRemoteClient_, &ObsRemoteClient::commandReceived, this, &SwitcherDock::onObsRemoteCommandReceived);
 	connect(obsRemoteClient_, &ObsRemoteClient::configReloadRequested, this, [this]() {
 		if (obsReady_ && !obsExiting_) {
@@ -163,16 +249,31 @@ SwitcherDock::~SwitcherDock()
 
 void SwitcherDock::buildUi()
 {
+	setObjectName(QStringLiteral("streambeastDock"));
+	setWindowIcon(brandAppIcon());
+	setStyleSheet(brandStylesheet());
+
 	setMinimumSize(180, 140);
 	setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Preferred);
 
-	auto *rootLayout = new QVBoxLayout(this);
+	auto *outerLayout = new QVBoxLayout(this);
+	outerLayout->setContentsMargins(0, 0, 0, 0);
+	outerLayout->setSpacing(0);
+
+	rootStack_ = new QStackedWidget(this);
+	outerLayout->addWidget(rootStack_);
+
+	welcomePage_ = buildWelcomePage();
+	rootStack_->addWidget(welcomePage_);
+
+	mainPage_ = new QWidget(rootStack_);
+	auto *rootLayout = new QVBoxLayout(mainPage_);
 	rootLayout->setContentsMargins(6, 6, 6, 6);
-	rootLayout->setSpacing(6);
+	rootLayout->setSpacing(8);
 
 	buildAccountBar(rootLayout);
 
-	auto *tabs = new QTabWidget(this);
+	auto *tabs = new QTabWidget(mainPage_);
 	tabs->setMinimumSize(160, 120);
 	tabs->setUsesScrollButtons(true);
 	tabs->setElideMode(Qt::ElideRight);
@@ -181,43 +282,206 @@ void SwitcherDock::buildUi()
 	buildAutoSceneTab(tabs);
 	buildClipsTab(tabs);
 	buildObsRemoteTab(tabs);
+
+	auto *siteFooterLink = new QLabel(
+		QStringLiteral("<a href='https://streambeast.app' style='color:#FF5E1A; text-decoration:none; "
+			       "font-weight:600;'>https://streambeast.app</a>"),
+		mainPage_);
+	siteFooterLink->setTextFormat(Qt::RichText);
+	siteFooterLink->setTextInteractionFlags(Qt::TextBrowserInteraction);
+	siteFooterLink->setOpenExternalLinks(true);
+	siteFooterLink->setAlignment(Qt::AlignCenter);
+	siteFooterLink->setStyleSheet(QStringLiteral("QLabel { font-size: 11px; padding: 2px 0; }"));
+	rootLayout->addWidget(siteFooterLink);
+
+	rootStack_->addWidget(mainPage_);
+
 	connectUiSignals();
+	updateWelcomeScreenVisibility();
+}
+
+QWidget *SwitcherDock::buildWelcomePage()
+{
+	auto *scroll = new QScrollArea(rootStack_);
+	scroll->setWidgetResizable(true);
+	scroll->setFrameShape(QFrame::NoFrame);
+	scroll->setMinimumSize(160, 120);
+	scroll->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+
+	auto *page = new QWidget(scroll);
+	auto *pageLayout = new QVBoxLayout(page);
+	pageLayout->setContentsMargins(8, 10, 8, 10);
+	pageLayout->setSpacing(10);
+	pageLayout->addStretch(1);
+
+	auto *card = new QFrame(page);
+	card->setObjectName(QStringLiteral("welcomeCard"));
+	auto *cardLayout = new QVBoxLayout(card);
+	cardLayout->setContentsMargins(14, 16, 14, 14);
+	cardLayout->setSpacing(10);
+
+	// Logo + wordmark hero
+	auto *logoRow = new QHBoxLayout();
+	logoRow->addStretch(1);
+	logoRow->addWidget(makeBrandLogoLabel(56, card));
+	logoRow->addStretch(1);
+	cardLayout->addLayout(logoRow);
+
+	auto *titleLabel = new QLabel(
+		QStringLiteral("Welcome to ") + brandWordmarkHtml() +
+			QStringLiteral(" <span style='color:#A1A1AA; font-weight:700;'>IRL</span>"),
+		card);
+	titleLabel->setTextFormat(Qt::RichText);
+	titleLabel->setAlignment(Qt::AlignCenter);
+	titleLabel->setWordWrap(true);
+	titleLabel->setStyleSheet(QStringLiteral("QLabel { font-size: 16px; font-weight: 700; }"));
+	cardLayout->addWidget(titleLabel);
+
+	auto *subtitleLabel = new QLabel(
+		QStringLiteral("Everything you need for IRL streaming in OBS, powered by "
+			       "<a href='https://streambeast.app' style='color:#FF5E1A; text-decoration:none; "
+			       "font-weight:600;'>streambeast.app</a>."),
+		card);
+	subtitleLabel->setTextFormat(Qt::RichText);
+	subtitleLabel->setTextInteractionFlags(Qt::TextBrowserInteraction);
+	subtitleLabel->setOpenExternalLinks(true);
+	subtitleLabel->setAlignment(Qt::AlignCenter);
+	subtitleLabel->setWordWrap(true);
+	subtitleLabel->setStyleSheet(QStringLiteral("QLabel { color: #A1A1AA; font-size: 12px; }"));
+	cardLayout->addWidget(subtitleLabel);
+
+	// Feature highlights
+	auto *featuresLabel = new QLabel(
+		QStringLiteral(
+			"<div style='line-height: 145%; font-size: 11.5px;'>"
+			"<p style='margin: 4px 0;'><span style='color:#FF5E1A; font-weight:700;'>&bull; Auto Scene Switcher:</span> "
+			"Switches to Live when your SRT feed starts and to Fallback if signal drops.</p>"
+			"<p style='margin: 4px 0;'><span style='color:#FF5E1A; font-weight:700;'>&bull; Random Clips:</span> "
+			"Plays shuffled clips automatically on your BRB / Fallback scene.</p>"
+			"<p style='margin: 4px 0;'><span style='color:#FF5E1A; font-weight:700;'>&bull; OBS Remote &amp; Hybrid Monitoring:</span> "
+			"Sign in with StreamBeast to control OBS remotely and monitor SRT health.</p>"
+			"</div>"),
+		card);
+	featuresLabel->setTextFormat(Qt::RichText);
+	featuresLabel->setWordWrap(true);
+	cardLayout->addWidget(featuresLabel);
+
+	cardLayout->addSpacing(4);
+
+	auto *wizardBtn = new QPushButton(QStringLiteral("Run Configure Wizard"), card);
+	wizardBtn->setProperty("brandRole", QStringLiteral("primary"));
+	wizardBtn->setMinimumHeight(34);
+	connect(wizardBtn, &QPushButton::clicked, this, [this]() { dismissWelcomeScreen(true); });
+	cardLayout->addWidget(wizardBtn);
+
+	auto *continueBtn = new QPushButton(QStringLiteral("Continue to Plugin"), card);
+	continueBtn->setMinimumHeight(32);
+	connect(continueBtn, &QPushButton::clicked, this, [this]() { dismissWelcomeScreen(false); });
+	cardLayout->addWidget(continueBtn);
+
+	dontShowWelcomeCheck_ = new QCheckBox(QStringLiteral("Don't show this welcome screen again"), card);
+	dontShowWelcomeCheck_->setStyleSheet(QStringLiteral("QCheckBox { color: #A1A1AA; font-size: 11px; }"));
+	cardLayout->addWidget(dontShowWelcomeCheck_);
+
+	auto *welcomeSiteLink = new QLabel(
+		QStringLiteral("<a href='https://streambeast.app' style='color:#FF5E1A; text-decoration:none; "
+			       "font-weight:600;'>https://streambeast.app</a>"),
+		card);
+	welcomeSiteLink->setTextFormat(Qt::RichText);
+	welcomeSiteLink->setTextInteractionFlags(Qt::TextBrowserInteraction);
+	welcomeSiteLink->setOpenExternalLinks(true);
+	welcomeSiteLink->setAlignment(Qt::AlignCenter);
+	welcomeSiteLink->setStyleSheet(QStringLiteral("QLabel { font-size: 11px; padding-top: 2px; }"));
+	cardLayout->addWidget(welcomeSiteLink);
+
+	pageLayout->addWidget(card);
+	pageLayout->addStretch(1);
+
+	scroll->setWidget(page);
+	return scroll;
+}
+
+void SwitcherDock::dismissWelcomeScreen(bool openWizard)
+{
+	welcomeDismissedThisSession_ = true;
+	if (dontShowWelcomeCheck_ && dontShowWelcomeCheck_->isChecked()) {
+		config_.hideWelcomeScreen = true;
+		saveGlobalConfigFile();
+	}
+	updateWelcomeScreenVisibility();
+	if (openWizard) {
+		onSetupWizardClicked();
+	}
+}
+
+void SwitcherDock::updateWelcomeScreenVisibility()
+{
+	if (!rootStack_ || !welcomePage_ || !mainPage_)
+		return;
+
+	const bool showWelcome = !config_.hideWelcomeScreen && !welcomeDismissedThisSession_;
+	if (dontShowWelcomeCheck_) {
+		QSignalBlocker b(dontShowWelcomeCheck_);
+		dontShowWelcomeCheck_->setChecked(config_.hideWelcomeScreen);
+	}
+	rootStack_->setCurrentWidget(showWelcome ? welcomePage_ : mainPage_);
 }
 
 void SwitcherDock::buildAccountBar(QVBoxLayout *rootLayout)
 {
-	auto *accountBox = new QGroupBox(QStringLiteral("StreamBeast Account"), this);
-	auto *boxLayout = new QVBoxLayout(accountBox);
-	boxLayout->setContentsMargins(8, 6, 8, 6);
+	auto *headerCard = new QFrame(this);
+	headerCard->setObjectName(QStringLiteral("brandHeaderCard"));
+	auto *boxLayout = new QVBoxLayout(headerCard);
+	boxLayout->setContentsMargins(10, 8, 10, 8);
 	boxLayout->setSpacing(6);
 
-	auto *accountLayout = new QHBoxLayout();
-	accountLayout->setSpacing(6);
+	// Top brand row: StreamBeast logo + wordmark + Sign In / Sign Out
+	auto *brandRow = new QHBoxLayout();
+	brandRow->setSpacing(8);
 
-	accountStatusLabel_ = new QLabel(QStringLiteral("Not signed in"), accountBox);
+	brandRow->addWidget(makeBrandLogoLabel(28, headerCard));
+
+	auto *titleCol = new QVBoxLayout();
+	titleCol->setContentsMargins(0, 0, 0, 0);
+	titleCol->setSpacing(1);
+
+	auto *wordmarkLabel = new QLabel(
+		brandWordmarkHtml() +
+			QStringLiteral(" <span style='color:#A1A1AA; font-size:11px; font-weight:700;'>IRL</span>"),
+		headerCard);
+	wordmarkLabel->setTextFormat(Qt::RichText);
+	wordmarkLabel->setStyleSheet(QStringLiteral("QLabel { font-size: 14px; }"));
+	titleCol->addWidget(wordmarkLabel);
+
+	accountStatusLabel_ = new QLabel(QStringLiteral("Not signed in"), headerCard);
 	accountStatusLabel_->setWordWrap(true);
-	accountLayout->addWidget(accountStatusLabel_, 1);
+	accountStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #A1A1AA; font-size: 11px; }"));
+	titleCol->addWidget(accountStatusLabel_);
 
-	signInBtn_ = new QPushButton(QStringLiteral("Sign in with StreamBeast"), accountBox);
+	brandRow->addLayout(titleCol, 1);
+
+	signInBtn_ = new QPushButton(QStringLiteral("Sign In"), headerCard);
+	signInBtn_->setProperty("brandRole", QStringLiteral("primary"));
 	signInBtn_->setToolTip(QStringLiteral(
-		"Sign in via streambeast.app in your browser to auto-configure OBS Remote and SRT Telemetry"));
+		"Sign in via streambeast.app in your browser to auto-configure OBS Remote and Hybrid Monitoring"));
 	connect(signInBtn_, &QPushButton::clicked, this, &SwitcherDock::onSignInClicked);
-	accountLayout->addWidget(signInBtn_);
+	brandRow->addWidget(signInBtn_);
 
-	signOutBtn_ = new QPushButton(QStringLiteral("Sign Out"), accountBox);
+	signOutBtn_ = new QPushButton(QStringLiteral("Sign Out"), headerCard);
 	signOutBtn_->setVisible(false);
 	connect(signOutBtn_, &QPushButton::clicked, this, &SwitcherDock::onSignOutClicked);
-	accountLayout->addWidget(signOutBtn_);
+	brandRow->addWidget(signOutBtn_);
 
-	boxLayout->addLayout(accountLayout);
+	boxLayout->addLayout(brandRow);
 
-	setupWizardBtn_ = new QPushButton(QStringLiteral("Configure Wizard"), accountBox);
+	setupWizardBtn_ = new QPushButton(QStringLiteral("Configure Wizard"), headerCard);
+	setupWizardBtn_->setProperty("brandRole", QStringLiteral("accentOutline"));
 	setupWizardBtn_->setToolTip(QStringLiteral(
 		"Step-by-step setup for StreamBeast sign-in, IRL SRT scene/source, and BRB Random Clips"));
 	connect(setupWizardBtn_, &QPushButton::clicked, this, &SwitcherDock::onSetupWizardClicked);
 	boxLayout->addWidget(setupWizardBtn_);
 
-	rootLayout->addWidget(accountBox);
+	rootLayout->addWidget(headerCard);
 }
 
 QSize SwitcherDock::sizeHint() const
@@ -264,7 +528,7 @@ void SwitcherDock::buildAutoSceneTab(QTabWidget *tabs)
 	localStateLabel_->setWordWrap(true);
 	statusLayout->addWidget(localStateLabel_);
 
-	telemetryLabel_ = new QLabel(QStringLiteral("StreamBeast API: —"), statusBox);
+	telemetryLabel_ = new QLabel(QStringLiteral("Hybrid Monitoring: —"), statusBox);
 	telemetryLabel_->setWordWrap(true);
 	statusLayout->addWidget(telemetryLabel_);
 
@@ -280,6 +544,7 @@ void SwitcherDock::buildAutoSceneTab(QTabWidget *tabs)
 	statusLayout->addWidget(tipLabel_);
 
 	enableToggleBtn_ = new QPushButton(QStringLiteral("Auto-Switching: ON"), statusBox);
+	enableToggleBtn_->setProperty("brandRole", QStringLiteral("toggle"));
 	enableToggleBtn_->setCheckable(true);
 	enableToggleBtn_->setChecked(true);
 	connect(enableToggleBtn_, &QPushButton::toggled, this, [this](bool checked) {
@@ -335,23 +600,16 @@ void SwitcherDock::buildAutoSceneTab(QTabWidget *tabs)
 	routingForm->addRow(QStringLiteral("Low-Bitrate Scene:"), lowBitrateSceneCombo_);
 	monLayout->addWidget(routingBox);
 
-	// Manual actions
-	auto *actionsRow = new QHBoxLayout();
-	auto *restartBtn = new QPushButton(QStringLiteral("Restart SRT"), autoScenePage);
-	auto *liveBtn = new QPushButton(QStringLiteral("Go Live"), autoScenePage);
-	auto *fallbackBtn = new QPushButton(QStringLiteral("Go Fallback"), autoScenePage);
-	connect(restartBtn, &QPushButton::clicked, this, &SwitcherDock::onRestartSourceClicked);
-	connect(liveBtn, &QPushButton::clicked, this, &SwitcherDock::onManualLiveClicked);
-	connect(fallbackBtn, &QPushButton::clicked, this, &SwitcherDock::onManualFallbackClicked);
-	actionsRow->addWidget(restartBtn);
-	actionsRow->addWidget(liveBtn);
-	actionsRow->addWidget(fallbackBtn);
-	monLayout->addLayout(actionsRow);
-
 	buildAutoSceneSettings(autoScenePage, monLayout);
 
-	auto *bridgeNote = new QLabel(QStringLiteral("Built exclusively for StreamBeast OBS Bridge (streambeast.app)"),
-				      autoScenePage);
+	auto *bridgeNote = new QLabel(
+		QStringLiteral("Built exclusively for StreamBeast OBS Bridge ("
+			       "<a href='https://streambeast.app' style='color:#FF5E1A; text-decoration:none;'>"
+			       "streambeast.app</a>)"),
+		autoScenePage);
+	bridgeNote->setTextFormat(Qt::RichText);
+	bridgeNote->setTextInteractionFlags(Qt::TextBrowserInteraction);
+	bridgeNote->setOpenExternalLinks(true);
 	bridgeNote->setWordWrap(true);
 	bridgeNote->setStyleSheet(QStringLiteral("QLabel { color: #9ca3af; font-size: 11px; }"));
 	monLayout->addWidget(bridgeNote);
@@ -394,6 +652,7 @@ void SwitcherDock::buildClipsTab(QTabWidget *tabs)
 	playerLayout->setSpacing(6);
 
 	clipEnabledToggleBtn_ = new QPushButton(QStringLiteral("Random Clips: OFF"), playerBox);
+	clipEnabledToggleBtn_->setProperty("brandRole", QStringLiteral("toggle"));
 	clipEnabledToggleBtn_->setCheckable(true);
 	clipEnabledToggleBtn_->setChecked(false);
 	connect(clipEnabledToggleBtn_, &QPushButton::toggled, this, [this](bool checked) {
@@ -480,24 +739,33 @@ void SwitcherDock::buildAutoSceneSettings(QWidget *settingsPage, QVBoxLayout *se
 	auto *timingForm = new QFormLayout(timingBox);
 
 	dropDelaySpin_ = new QDoubleSpinBox(timingBox);
-	dropDelaySpin_->setRange(0.5, 60.0);
-	dropDelaySpin_->setSingleStep(0.5);
+	dropDelaySpin_->setDecimals(2);
+	dropDelaySpin_->setRange(0.05, 60.0);
+	dropDelaySpin_->setSingleStep(0.05);
 	dropDelaySpin_->setSuffix(QStringLiteral(" s"));
+	dropDelaySpin_->setToolTip(QStringLiteral("How long the SRT feed must be down before switching to Fallback"));
 
 	recoverDelaySpin_ = new QDoubleSpinBox(timingBox);
-	recoverDelaySpin_->setRange(0.5, 60.0);
-	recoverDelaySpin_->setSingleStep(0.5);
+	recoverDelaySpin_->setDecimals(2);
+	recoverDelaySpin_->setRange(0.05, 60.0);
+	recoverDelaySpin_->setSingleStep(0.05);
 	recoverDelaySpin_->setSuffix(QStringLiteral(" s"));
+	recoverDelaySpin_->setToolTip(QStringLiteral("How long the SRT feed must be healthy before switching to Live"));
 
 	stallTimeoutSpin_ = new QDoubleSpinBox(timingBox);
+	stallTimeoutSpin_->setDecimals(2);
 	stallTimeoutSpin_->setRange(1.0, 30.0);
 	stallTimeoutSpin_->setSingleStep(0.5);
 	stallTimeoutSpin_->setSuffix(QStringLiteral(" s"));
+	stallTimeoutSpin_->setToolTip(QStringLiteral("How long frames can stay frozen before treating the feed as stalled"));
 
 	restartCooldownSpin_ = new QDoubleSpinBox(timingBox);
+	restartCooldownSpin_->setDecimals(2);
 	restartCooldownSpin_->setRange(2.0, 60.0);
-	restartCooldownSpin_->setSingleStep(1.0);
+	restartCooldownSpin_->setSingleStep(0.5);
 	restartCooldownSpin_->setSuffix(QStringLiteral(" s"));
+	restartCooldownSpin_->setToolTip(
+		QStringLiteral("Minimum wait between automatic OBS Media Source restart attempts"));
 
 	timingForm->addRow(QStringLiteral("Drop Delay:"), dropDelaySpin_);
 	timingForm->addRow(QStringLiteral("Recover Delay:"), recoverDelaySpin_);
@@ -506,7 +774,7 @@ void SwitcherDock::buildAutoSceneSettings(QWidget *settingsPage, QVBoxLayout *se
 	setLayout->addWidget(timingBox);
 
 	// Low-bitrate settings
-	auto *lowBrBox = new QGroupBox(QStringLiteral("Low-Bitrate Detection (API)"), settingsPage);
+	auto *lowBrBox = new QGroupBox(QStringLiteral("Low-Bitrate Detection"), settingsPage);
 	auto *lowBrForm = new QFormLayout(lowBrBox);
 
 	lowBitrateThresholdSpin_ = new QSpinBox(lowBrBox);
@@ -515,8 +783,9 @@ void SwitcherDock::buildAutoSceneSettings(QWidget *settingsPage, QVBoxLayout *se
 	lowBitrateThresholdSpin_->setSuffix(QStringLiteral(" kbps"));
 
 	lowBitrateDelaySpin_ = new QDoubleSpinBox(lowBrBox);
-	lowBitrateDelaySpin_->setRange(1.0, 60.0);
-	lowBitrateDelaySpin_->setSingleStep(0.5);
+	lowBitrateDelaySpin_->setDecimals(2);
+	lowBitrateDelaySpin_->setRange(0.05, 60.0);
+	lowBitrateDelaySpin_->setSingleStep(0.05);
 	lowBitrateDelaySpin_->setSuffix(QStringLiteral(" s"));
 
 	lowBitrateHysteresisSpin_ = new QSpinBox(lowBrBox);
@@ -529,53 +798,15 @@ void SwitcherDock::buildAutoSceneSettings(QWidget *settingsPage, QVBoxLayout *se
 	lowBrForm->addRow(QStringLiteral("Recovery Buffer:"), lowBitrateHysteresisSpin_);
 	setLayout->addWidget(lowBrBox);
 
-	// StreamBeast API settings
-	auto *apiBox = new QGroupBox(QStringLiteral("StreamBeast OBS Bridge Telemetry"), settingsPage);
-	auto *apiLayout = new QVBoxLayout(apiBox);
-
-	useApiCheck_ = new QCheckBox(QStringLiteral("Enable StreamBeast API hybrid monitoring"), apiBox);
-	apiLayout->addWidget(useApiCheck_);
-
-	auto *apiForm = new QFormLayout();
-	apiUrlEdit_ = new QLineEdit(apiBox);
-	apiUrlEdit_->setPlaceholderText(QStringLiteral("https://streambeast.app"));
-
-	auto *keyRow = new QHBoxLayout();
-	streamKeyEdit_ = new QLineEdit(apiBox);
-	streamKeyEdit_->setEchoMode(QLineEdit::Password);
-	streamKeyEdit_->setPlaceholderText(QStringLiteral("Auto-detected from StreamBeast SRT Source"));
-	showKeyBtn_ = new QPushButton(QStringLiteral("Show"), apiBox);
-	showKeyBtn_->setCheckable(true);
-	connect(showKeyBtn_, &QPushButton::toggled, this, [this](bool shown) {
-		streamKeyEdit_->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
-		showKeyBtn_->setText(shown ? QStringLiteral("Hide") : QStringLiteral("Show"));
-	});
-	keyRow->addWidget(streamKeyEdit_, 1);
-	keyRow->addWidget(showKeyBtn_);
-
-	apiForm->addRow(QStringLiteral("API URL:"), apiUrlEdit_);
-	apiForm->addRow(QStringLiteral("Stream Key:"), keyRow);
-	apiLayout->addLayout(apiForm);
-
-	auto *testRow = new QHBoxLayout();
-	testApiBtn_ = new QPushButton(QStringLiteral("Test Connection"), apiBox);
-	apiStatusLabel_ = new QLabel(QStringLiteral("Not tested"), apiBox);
-	apiStatusLabel_->setWordWrap(true);
-	connect(testApiBtn_, &QPushButton::clicked, this, &SwitcherDock::onTestApiClicked);
-	testRow->addWidget(testApiBtn_);
-	testRow->addWidget(apiStatusLabel_, 1);
-	apiLayout->addLayout(testRow);
-	setLayout->addWidget(apiBox);
-
 	// Safety behaviors
 	auto *safetyBox = new QGroupBox(QStringLiteral("Switching Behavior"), settingsPage);
 	auto *safetyLayout = new QVBoxLayout(safetyBox);
 
 	onlyStreamingCheck_ = new QCheckBox(QStringLiteral("Only auto-switch while Streaming or Recording"), safetyBox);
 	onlyManagedScenesCheck_ =
-		new QCheckBox(QStringLiteral("Only switch when on Live / Fallback / Low-Bitrate scenes"), safetyBox);
+		new QCheckBox(QStringLiteral("Only switch away from Live / Fallback / Low-Bitrate scenes"), safetyBox);
 	autoSwitchOnStartCheck_ =
-		new QCheckBox(QStringLiteral("Auto-switch to Live scene when SRT goes live"), safetyBox);
+		new QCheckBox(QStringLiteral("Auto-switch to Live from any scene when SRT goes live"), safetyBox);
 	autoReturnCheck_ = new QCheckBox(QStringLiteral("Auto-return to Live scene when SRT recovers"), safetyBox);
 	autoRestartCheck_ = new QCheckBox(QStringLiteral("Auto-restart stuck OBS Media Source"), safetyBox);
 
@@ -603,13 +834,27 @@ void SwitcherDock::buildObsRemoteTab(QTabWidget *tabs)
 	// Setup instructions at top
 	auto *setupGuideBox = new QGroupBox(QStringLiteral("Setup"), remotePage);
 	auto *setupGuideLayout = new QVBoxLayout(setupGuideBox);
-	auto *guideLabel = new QLabel(QStringLiteral("Click \"Sign in with StreamBeast\" above to link your account "
+	auto *guideLabel = new QLabel(QStringLiteral("Click \"Sign In\" above to link your StreamBeast account "
 						     "automatically — no manual token, Browser Source, or WebSocket "
 						     "password needed."),
 				      setupGuideBox);
 	guideLabel->setWordWrap(true);
 	guideLabel->setStyleSheet(QStringLiteral("QLabel { font-size: 11px; }"));
 	setupGuideLayout->addWidget(guideLabel);
+
+	auto *remoteDashboardLink = new QLabel(
+		QStringLiteral("Control OBS from your browser or phone: "
+			       "<a href='https://streambeast.app/tools/obs-remote' "
+			       "style='color:#FF5E1A; text-decoration:none; font-weight:600;'>"
+			       "https://streambeast.app/tools/obs-remote</a>"),
+		setupGuideBox);
+	remoteDashboardLink->setTextFormat(Qt::RichText);
+	remoteDashboardLink->setTextInteractionFlags(Qt::TextBrowserInteraction);
+	remoteDashboardLink->setOpenExternalLinks(true);
+	remoteDashboardLink->setWordWrap(true);
+	remoteDashboardLink->setStyleSheet(QStringLiteral("QLabel { font-size: 11px; }"));
+	setupGuideLayout->addWidget(remoteDashboardLink);
+
 	remoteLayout->addWidget(setupGuideBox);
 
 	// Bridge status & toggle card
@@ -618,6 +863,7 @@ void SwitcherDock::buildObsRemoteTab(QTabWidget *tabs)
 	bridgeLayout->setSpacing(6);
 
 	obsRemoteToggleBtn_ = new QPushButton(QStringLiteral("OBS Remote: OFF"), bridgeBox);
+	obsRemoteToggleBtn_->setProperty("brandRole", QStringLiteral("toggle"));
 	obsRemoteToggleBtn_->setCheckable(true);
 	obsRemoteToggleBtn_->setChecked(false);
 	connect(obsRemoteToggleBtn_, &QPushButton::toggled, this, [this](bool checked) {
@@ -649,6 +895,72 @@ void SwitcherDock::buildObsRemoteTab(QTabWidget *tabs)
 	testRow->addWidget(obsRemoteTestLabel_, 1);
 	bridgeLayout->addLayout(testRow);
 	remoteLayout->addWidget(bridgeBox);
+
+	// OBS WebSocket Server settings card
+	auto *wsBox = new QGroupBox(QStringLiteral("OBS WebSocket Server"), remotePage);
+	auto *wsLayout = new QVBoxLayout(wsBox);
+	wsLayout->setSpacing(6);
+
+	obsWsEnabledCheck_ = new QCheckBox(QStringLiteral("Enable WebSocket Server"), wsBox);
+	wsLayout->addWidget(obsWsEnabledCheck_);
+
+	auto *wsForm = new QFormLayout();
+	wsForm->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
+	wsForm->setSpacing(6);
+
+	obsWsPortSpin_ = new QSpinBox(wsBox);
+	obsWsPortSpin_->setRange(1, 65535);
+	obsWsPortSpin_->setValue(4455);
+	wsForm->addRow(QStringLiteral("Server Port:"), obsWsPortSpin_);
+
+	auto *wsPassRow = new QHBoxLayout();
+	wsPassRow->setSpacing(4);
+	obsWsPasswordEdit_ = new QLineEdit(wsBox);
+	obsWsPasswordEdit_->setEchoMode(QLineEdit::Password);
+	obsWsPasswordEdit_->setPlaceholderText(QStringLiteral("Password (blank = no auth)"));
+
+	obsWsShowPassBtn_ = new QPushButton(QStringLiteral("Show"), wsBox);
+	obsWsShowPassBtn_->setCheckable(true);
+	connect(obsWsShowPassBtn_, &QPushButton::toggled, this, [this](bool shown) {
+		obsWsPasswordEdit_->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
+		obsWsShowPassBtn_->setText(shown ? QStringLiteral("Hide") : QStringLiteral("Show"));
+	});
+
+	obsWsGenPassBtn_ = new QPushButton(QStringLiteral("Gen"), wsBox);
+	obsWsGenPassBtn_->setToolTip(QStringLiteral("Generate a random 16-character WebSocket password"));
+	connect(obsWsGenPassBtn_, &QPushButton::clicked, this, [this]() {
+		static const char kChars[] = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+		constexpr int kLen = 16;
+		QString generated;
+		generated.reserve(kLen);
+		auto *rng = QRandomGenerator::global();
+		for (int i = 0; i < kLen; ++i) {
+			generated.append(QChar::fromLatin1(kChars[rng->bounded(static_cast<int>(sizeof(kChars) - 1))]));
+		}
+		obsWsPasswordEdit_->setText(generated);
+		obsWsShowPassBtn_->setChecked(true);
+	});
+
+	wsPassRow->addWidget(obsWsPasswordEdit_, 1);
+	wsPassRow->addWidget(obsWsShowPassBtn_);
+	wsPassRow->addWidget(obsWsGenPassBtn_);
+	wsForm->addRow(QStringLiteral("Password:"), wsPassRow);
+	wsLayout->addLayout(wsForm);
+
+	obsWsSaveBtn_ = new QPushButton(QStringLiteral("Save && Sync WebSocket"), wsBox);
+	obsWsSaveBtn_->setProperty("brandRole", QStringLiteral("primary"));
+	connect(obsWsSaveBtn_, &QPushButton::clicked, this, &SwitcherDock::onSaveObsWebSocketClicked);
+	wsLayout->addWidget(obsWsSaveBtn_);
+
+	obsWsStatusLabel_ = new QLabel(
+		QStringLiteral("Saves to OBS (obs-websocket/config.json) and syncs to StreamBeast when signed in. "
+			       "Restart OBS after saving for changes to take effect."),
+		wsBox);
+	obsWsStatusLabel_->setWordWrap(true);
+	obsWsStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #A1A1AA; font-size: 11px; }"));
+	wsLayout->addWidget(obsWsStatusLabel_);
+
+	remoteLayout->addWidget(wsBox);
 	remoteLayout->addStretch(1);
 
 	remoteScroll->setWidget(remotePage);
@@ -682,9 +994,6 @@ void SwitcherDock::connectUiSignals()
 	connect(lowBitrateHysteresisSpin_, qOverload<int>(&QSpinBox::valueChanged), this,
 		&SwitcherDock::onUiConfigChanged);
 
-	connect(useApiCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
-	connect(apiUrlEdit_, &QLineEdit::editingFinished, this, &SwitcherDock::onUiConfigChanged);
-	connect(streamKeyEdit_, &QLineEdit::editingFinished, this, &SwitcherDock::onUiConfigChanged);
 	connect(onlyStreamingCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
 	connect(onlyManagedScenesCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
 	connect(autoSwitchOnStartCheck_, &QCheckBox::toggled, this, &SwitcherDock::onUiConfigChanged);
@@ -847,9 +1156,7 @@ void SwitcherDock::applyConfigToUi()
 		lowBitrateDelaySpin_->setValue(config_.lowBitrateDelayMs / 1000.0);
 		lowBitrateHysteresisSpin_->setValue(config_.lowBitrateRecoverHysteresisKbps);
 
-		useApiCheck_->setChecked(config_.useStreamBeastApi);
-		apiUrlEdit_->setText(QString::fromStdString(config_.apiBaseUrl));
-		streamKeyEdit_->setText(QString::fromStdString(config_.streamKeyOverride));
+		syncHybridMonitoringState();
 
 		onlyStreamingCheck_->setChecked(config_.onlyWhenStreamingOrRecording);
 		onlyManagedScenesCheck_->setChecked(config_.onlySwitchManagedScenes);
@@ -877,7 +1184,9 @@ void SwitcherDock::applyConfigToUi()
 	updateClipStatusUi();
 	reconfigureObsRemoteClient();
 	updateObsRemoteStatusUi();
+	loadObsWebSocketUi();
 	updateAccountUi();
+	updateWelcomeScreenVisibility();
 }
 
 void SwitcherDock::readConfigFromUi()
@@ -897,9 +1206,7 @@ void SwitcherDock::readConfigFromUi()
 	config_.lowBitrateDelayMs = static_cast<int>(std::lround(lowBitrateDelaySpin_->value() * 1000.0));
 	config_.lowBitrateRecoverHysteresisKbps = lowBitrateHysteresisSpin_->value();
 
-	config_.useStreamBeastApi = useApiCheck_->isChecked();
-	config_.apiBaseUrl = normalizeApiBaseUrl(apiUrlEdit_->text().toStdString());
-	config_.streamKeyOverride = extractStreamBeastKey(streamKeyEdit_->text().toStdString());
+	syncHybridMonitoringState();
 
 	config_.onlyWhenStreamingOrRecording = onlyStreamingCheck_->isChecked();
 	config_.onlySwitchManagedScenes = onlyManagedScenesCheck_->isChecked();
@@ -972,6 +1279,7 @@ void SwitcherDock::writeConfigToObsData(obs_data_t *data) const
 	obs_data_set_bool(data, "obs_remote_enabled", config_.obsRemoteEnabled);
 	obs_data_set_string(data, "obs_remote_token", config_.obsRemoteToken.c_str());
 	obs_data_set_string(data, "account_username", config_.accountUsername.c_str());
+	obs_data_set_bool(data, "hide_welcome_screen", config_.hideWelcomeScreen);
 }
 
 void SwitcherDock::applyObsDataToConfig(obs_data_t *data)
@@ -1046,6 +1354,10 @@ void SwitcherDock::applyObsDataToConfig(obs_data_t *data)
 		config_.obsRemoteToken = extractObsRemoteToken(getStr("obs_remote_token"));
 	if (obs_data_has_user_value(data, "account_username"))
 		config_.accountUsername = getStr("account_username");
+	if (obs_data_has_user_value(data, "hide_welcome_screen"))
+		config_.hideWelcomeScreen = obs_data_get_bool(data, "hide_welcome_screen");
+
+	syncHybridMonitoringState();
 }
 
 void SwitcherDock::saveGlobalConfigFile() const
@@ -1250,11 +1562,22 @@ int SwitcherDock::maxApiAgeMs() const
 	return std::max(10000, config_.apiPollIntervalMs * 4);
 }
 
+bool SwitcherDock::isSignedIn() const
+{
+	return !config_.accountUsername.empty() && !config_.obsRemoteToken.empty();
+}
+
+void SwitcherDock::syncHybridMonitoringState()
+{
+	config_.useStreamBeastApi = isSignedIn();
+}
+
 void SwitcherDock::reconfigureApiClient(const std::string &effectiveKey)
 {
 	if (!obsReady_ || obsExiting_)
 		return;
 
+	syncHybridMonitoringState();
 	apiClient_->configure(config_.useStreamBeastApi, QString::fromStdString(config_.apiBaseUrl),
 			      QString::fromStdString(effectiveKey), config_.apiPollIntervalMs);
 }
@@ -1339,17 +1662,17 @@ void SwitcherDock::updateStatusUi(const SwitcherDecision &decision, MediaHealth 
 	const ApiTelemetrySnapshot &apiSnap = apiClient_->latestSnapshot();
 
 	if (!config_.useStreamBeastApi) {
-		telemetryLabel_->setText(QStringLiteral("StreamBeast API: Disabled (local OBS mode)"));
+		telemetryLabel_->setText(QStringLiteral("Hybrid Monitoring: Off (sign in with StreamBeast to enable)"));
 	} else if (effectiveKey.empty()) {
-		telemetryLabel_->setText(QStringLiteral("StreamBeast API: Waiting for StreamBeast SRT key"));
+		telemetryLabel_->setText(QStringLiteral("Hybrid Monitoring: Waiting for StreamBeast SRT key"));
 	} else if (!apiClient_->isFresh(nowMs, maxApiAgeMs())) {
 		if (!apiSnap.errorMessage.isEmpty()) {
-			telemetryLabel_->setText(QStringLiteral("StreamBeast API: %1").arg(apiSnap.errorMessage));
+			telemetryLabel_->setText(QStringLiteral("Hybrid Monitoring: %1").arg(apiSnap.errorMessage));
 		} else {
-			telemetryLabel_->setText(QStringLiteral("StreamBeast API: Polling..."));
+			telemetryLabel_->setText(QStringLiteral("Hybrid Monitoring: Connecting..."));
 		}
 	} else if (!apiSnap.isLive) {
-		telemetryLabel_->setText(QStringLiteral("StreamBeast API: Offline (standby)"));
+		telemetryLabel_->setText(QStringLiteral("Hybrid Monitoring: Offline (standby)"));
 	} else {
 		QString rateText = apiSnap.bitrateKbps > 0 ? QStringLiteral("%1 kbps").arg(apiSnap.bitrateKbps)
 							   : QStringLiteral("Measuring");
@@ -1363,18 +1686,18 @@ void SwitcherDock::updateStatusUi(const SwitcherDecision &decision, MediaHealth 
 		if (!apiSnap.quality.isEmpty()) {
 			meta += QStringLiteral(" [%1]").arg(apiSnap.quality);
 		}
-		telemetryLabel_->setText(QStringLiteral("StreamBeast API: Live · %1%2").arg(rateText, meta));
+		telemetryLabel_->setText(QStringLiteral("Hybrid Monitoring: Live · %1%2").arg(rateText, meta));
 	}
 
 	if (mediaFound && closeWhenInactive && !config_.useStreamBeastApi) {
 		tipLabel_->setText(
-			QStringLiteral("Tip: Uncheck 'Close file when inactive' in your Media Source "
-				       "or enable StreamBeast API so recovery can be detected while on Fallback."));
+			QStringLiteral("Tip: Sign in with StreamBeast for hybrid monitoring or uncheck "
+				       "'Close file when inactive' in your Media Source so recovery can be detected."));
 		tipLabel_->setVisible(true);
 	} else if (mediaFound && effectiveKey.empty() && config_.useStreamBeastApi) {
 		tipLabel_->setText(
-			QStringLiteral("No StreamBeast OBS Bridge key detected. This plugin only works with "
-				       "the OBS Bridge from streambeast.app (or paste your key in Settings)."));
+			QStringLiteral("No StreamBeast OBS Bridge key detected. Select your StreamBeast SRT Media "
+				       "Source or run the Configure Wizard."));
 		tipLabel_->setVisible(true);
 	} else {
 		tipLabel_->setVisible(false);
@@ -1383,65 +1706,12 @@ void SwitcherDock::updateStatusUi(const SwitcherDecision &decision, MediaHealth 
 
 void SwitcherDock::onTelemetryUpdated(const ApiTelemetrySnapshot &snapshot, bool fromManualTest)
 {
-	if (fromManualTest) {
-		testApiBtn_->setEnabled(true);
-		if (snapshot.reachable) {
-			apiStatusLabel_->setText(snapshot.isLive
-							 ? QStringLiteral("Connected (Feed LIVE · %1 kbps)")
-								   .arg(std::max(0, snapshot.bitrateKbps))
-							 : QStringLiteral("Connected (Feed currently offline)"));
-		} else {
-			apiStatusLabel_->setText(QStringLiteral("Failed: %1 (HTTP %2)")
-							 .arg(snapshot.errorMessage.isEmpty()
-								      ? QStringLiteral("Network error")
-								      : snapshot.errorMessage)
-							 .arg(snapshot.httpStatus));
-		}
-	}
+	(void)snapshot;
+	(void)fromManualTest;
 
 	if (obsReady_ && !obsExiting_) {
 		onTick();
 	}
-}
-
-void SwitcherDock::onTestApiClicked()
-{
-	readConfigFromUi();
-	const std::string effectiveKey = !config_.streamKeyOverride.empty() ? config_.streamKeyOverride
-									    : lastAutoDetectedKey_;
-	if (effectiveKey.empty()) {
-		apiStatusLabel_->setText(
-			QStringLiteral("No key found. Select your StreamBeast Media Source or paste a Stream Key."));
-		return;
-	}
-
-	testApiBtn_->setEnabled(false);
-	apiStatusLabel_->setText(QStringLiteral("Testing..."));
-	apiClient_->configure(config_.useStreamBeastApi, QString::fromStdString(config_.apiBaseUrl),
-			      QString::fromStdString(effectiveKey), config_.apiPollIntervalMs);
-	apiClient_->pollNow(true);
-}
-
-void SwitcherDock::onRestartSourceClicked()
-{
-	readConfigFromUi();
-	restartObsMediaSource();
-}
-
-void SwitcherDock::onManualLiveClicked()
-{
-	readConfigFromUi();
-	switchObsScene(config_.liveSceneName);
-	engine_.reset();
-	onTick();
-}
-
-void SwitcherDock::onManualFallbackClicked()
-{
-	readConfigFromUi();
-	switchObsScene(config_.fallbackSceneName);
-	engine_.reset();
-	onTick();
 }
 
 void SwitcherDock::rescanClipDirectory()
@@ -1819,6 +2089,55 @@ void SwitcherDock::updateObsRemoteStatusUi()
 	obsRemoteStatusLabel_->setText(QStringLiteral("Status: %1").arg(QString::fromStdString(obsRemoteStatusText_)));
 }
 
+void SwitcherDock::loadObsWebSocketUi()
+{
+	if (!obsWsEnabledCheck_ || !obsWsPortSpin_ || !obsWsPasswordEdit_)
+		return;
+
+	const ObsWebSocketConfig ws = loadObsWebSocketConfig();
+	QSignalBlocker b1(obsWsEnabledCheck_);
+	QSignalBlocker b2(obsWsPortSpin_);
+	QSignalBlocker b3(obsWsPasswordEdit_);
+	obsWsEnabledCheck_->setChecked(ws.enabled);
+	obsWsPortSpin_->setValue(ws.port > 0 ? ws.port : 4455);
+	obsWsPasswordEdit_->setText(QString::fromStdString(ws.password));
+}
+
+void SwitcherDock::onSaveObsWebSocketClicked()
+{
+	if (!obsWsEnabledCheck_ || !obsWsPortSpin_ || !obsWsPasswordEdit_ || !obsWsStatusLabel_)
+		return;
+
+	const bool enabled = obsWsEnabledCheck_->isChecked();
+	const int port = obsWsPortSpin_->value();
+	const QString password = obsWsPasswordEdit_->text();
+
+	if (!saveObsWebSocketConfig(enabled, port, password.toUtf8().toStdString())) {
+		obsWsStatusLabel_->setText(QStringLiteral("Failed to write OBS WebSocket config."));
+		obsWsStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #f87171; font-size: 11px; }"));
+		obs_log(LOG_WARNING, "Failed to save OBS WebSocket Server config from OBS Remote tab");
+		return;
+	}
+
+	obs_log(LOG_INFO, "Saved OBS WebSocket Server config (enabled=%s, port=%d, auth=%s)",
+		enabled ? "true" : "false", port, password.isEmpty() ? "false" : "true");
+
+	if (enabled && !config_.obsRemoteToken.empty()) {
+		if (obsWsSaveBtn_) {
+			obsWsSaveBtn_->setEnabled(false);
+		}
+		obsWsStatusLabel_->setText(QStringLiteral("Saved to OBS — syncing to StreamBeast..."));
+		obsWsStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #facc15; font-size: 11px; }"));
+		obsRemoteClient_->syncWebSocketSettings(QString::fromStdString(config_.apiBaseUrl),
+							QString::fromStdString(config_.obsRemoteToken), port, password);
+	} else {
+		obsWsStatusLabel_->setText(
+			enabled ? QStringLiteral("Saved to OBS (sign in to sync to StreamBeast; restart OBS to apply)")
+				: QStringLiteral("WebSocket Server disabled in OBS config (restart OBS to apply)"));
+		obsWsStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #4ade80; font-size: 11px; }"));
+	}
+}
+
 void SwitcherDock::pushObsRemoteState(int64_t nowMs)
 {
 	if (!obsReady_ || obsExiting_ || !obsRemoteClient_->isConfigured())
@@ -2180,7 +2499,7 @@ void SwitcherDock::updateAccountUi(const QString &overrideStatus)
 		return;
 
 	const bool inProgress = authClient_ && authClient_->isInProgress();
-	const bool signedIn = !config_.accountUsername.empty() && !config_.obsRemoteToken.empty();
+	const bool signedIn = isSignedIn();
 
 	if (inProgress) {
 		accountStatusLabel_->setText(overrideStatus.isEmpty() ? QStringLiteral("Waiting for browser sign-in...")
@@ -2206,9 +2525,9 @@ void SwitcherDock::updateAccountUi(const QString &overrideStatus)
 		accountStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #f87171; font-size: 11px; }"));
 	} else {
 		accountStatusLabel_->setText(QStringLiteral("Not signed in"));
-		accountStatusLabel_->setStyleSheet(QString());
+		accountStatusLabel_->setStyleSheet(QStringLiteral("QLabel { color: #A1A1AA; font-size: 11px; }"));
 	}
-	signInBtn_->setText(QStringLiteral("Sign in with StreamBeast"));
+	signInBtn_->setText(QStringLiteral("Sign In"));
 	signInBtn_->setVisible(true);
 	signOutBtn_->setVisible(false);
 }
@@ -2237,12 +2556,18 @@ void SwitcherDock::onSignOutClicked()
 
 	config_.accountUsername.clear();
 	config_.obsRemoteToken.clear();
+	config_.streamKeyOverride.clear();
 	config_.obsRemoteEnabled = false;
+	config_.useStreamBeastApi = false;
+	apiClient_->stop();
 
 	saveGlobalConfigFile();
 	applyConfigToUi();
 	if (obsRemoteTestLabel_) {
 		obsRemoteTestLabel_->setText(QStringLiteral("Signed out"));
+	}
+	if (obsReady_ && !obsExiting_) {
+		onTick();
 	}
 	obs_log(LOG_INFO, "Signed out of StreamBeast account");
 }
@@ -2257,10 +2582,10 @@ void SwitcherDock::onAuthLoginSucceeded(const StreamBeastAuthResult &result)
 	config_.accountUsername = result.username.toStdString();
 	config_.obsRemoteToken = result.obsRemoteToken.toStdString();
 	config_.obsRemoteEnabled = true;
+	config_.useStreamBeastApi = true;
 
 	if (!result.streamKey.isEmpty()) {
 		config_.streamKeyOverride = result.streamKey.toStdString();
-		config_.useStreamBeastApi = true;
 	}
 
 	saveGlobalConfigFile();
@@ -2309,11 +2634,13 @@ void SwitcherDock::onSetupWizardClicked()
 		}
 	}
 
+	const ObsWebSocketConfig existingWs = loadObsWebSocketConfig();
+
 	SetupWizardDialog wizard(authClient_, QString::fromStdString(config_.apiBaseUrl),
 				 QString::fromStdString(config_.accountUsername),
 				 QString::fromStdString(config_.obsRemoteToken), QString::fromStdString(effectiveKey),
 				 QString::fromStdString(initialRegionId), QString::fromStdString(config_.clipDirectory),
-				 this);
+				 existingWs, this);
 
 	if (wizard.exec() == QDialog::Accepted) {
 		applySetupWizardResult(wizard.resultData());
@@ -2394,7 +2721,7 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 		config_.liveSceneName = liveSceneName;
 		config_.mediaSourceName = srtSourceName;
 		config_.enabled = true;
-		config_.useStreamBeastApi = true;
+		syncHybridMonitoringState();
 		if (!key.empty()) {
 			config_.streamKeyOverride = key;
 		}
@@ -2447,6 +2774,24 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 		}
 
 		config_.fallbackSceneName = brbSceneName;
+	}
+
+	// Configure OBS built-in WebSocket Server (obs-websocket/config.json) and sync to StreamBeast
+	if (result.configureWebSocket) {
+		if (saveObsWebSocketConfig(result.webSocketEnabled, result.webSocketPort, result.webSocketPassword)) {
+			obs_log(LOG_INFO,
+				"Setup Wizard updated OBS WebSocket Server config (enabled=%s, port=%d, auth=%s)",
+				result.webSocketEnabled ? "true" : "false", result.webSocketPort,
+				result.webSocketPassword.empty() ? "false" : "true");
+		} else {
+			obs_log(LOG_WARNING, "Setup Wizard failed to save OBS WebSocket Server config");
+		}
+	}
+
+	if (result.webSocketEnabled && !config_.obsRemoteToken.empty()) {
+		obsRemoteClient_->syncWebSocketSettings(
+			QString::fromStdString(config_.apiBaseUrl), QString::fromStdString(config_.obsRemoteToken),
+			result.webSocketPort, QString::fromStdString(result.webSocketPassword));
 	}
 
 	engine_.reset();

@@ -70,6 +70,7 @@ void ObsRemoteClient::stop()
 	disconnectSse();
 	abortStateReply();
 	abortTestReply();
+	abortWsSyncReply();
 	hasPendingState_ = false;
 	if (sseConnected_) {
 		sseConnected_ = false;
@@ -105,6 +106,16 @@ void ObsRemoteClient::abortTestReply()
 		testReply_->abort();
 		testReply_->deleteLater();
 		testReply_ = nullptr;
+	}
+}
+
+void ObsRemoteClient::abortWsSyncReply()
+{
+	if (wsSyncReply_) {
+		wsSyncReply_->disconnect(this);
+		wsSyncReply_->abort();
+		wsSyncReply_->deleteLater();
+		wsSyncReply_ = nullptr;
 	}
 }
 
@@ -302,6 +313,64 @@ void ObsRemoteClient::testToken(const QString &baseUrl, const QString &token)
 					 QStringLiteral("Failed: %1 (HTTP %2)")
 						 .arg(errStr.isEmpty() ? QStringLiteral("Network error") : errStr)
 						 .arg(status));
+		}
+	});
+}
+
+void ObsRemoteClient::syncWebSocketSettings(const QString &baseUrl, const QString &token, int port,
+					    const QString &password)
+{
+	const QString normalizedBase = QString::fromStdString(normalizeApiBaseUrl(baseUrl.toStdString()));
+	const QString cleanToken = QString::fromStdString(extractObsRemoteToken(token.toStdString()));
+	if (cleanToken.isEmpty()) {
+		emit webSocketSettingsSynced(false, QStringLiteral("Missing StreamBeast OBS Remote token."));
+		return;
+	}
+
+	abortWsSyncReply();
+
+	const QUrl url(normalizedBase + QStringLiteral("/api/obs-remote/overlay/settings"));
+	if (!url.isValid() || url.scheme().isEmpty()) {
+		emit webSocketSettingsSynced(false, QStringLiteral("Invalid API URL."));
+		return;
+	}
+
+	QJsonObject payloadObj;
+	payloadObj.insert(QStringLiteral("token"), cleanToken);
+	payloadObj.insert(QStringLiteral("wsPort"), port);
+	if (password.isEmpty()) {
+		payloadObj.insert(QStringLiteral("clearPassword"), true);
+	} else {
+		payloadObj.insert(QStringLiteral("wsPassword"), password);
+	}
+
+	QNetworkRequest req(url);
+	req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+	req.setHeader(QNetworkRequest::UserAgentHeader,
+		      QStringLiteral("StreamBeast-IRL/%1").arg(QString::fromUtf8(PLUGIN_VERSION)));
+	req.setTransferTimeout(5000);
+
+	const QByteArray payload = QJsonDocument(payloadObj).toJson(QJsonDocument::Compact);
+	QNetworkReply *reply = nam_->post(req, payload);
+	wsSyncReply_ = reply;
+
+	connect(reply, &QNetworkReply::finished, this, [this, reply, port]() {
+		if (wsSyncReply_ == reply) {
+			wsSyncReply_ = nullptr;
+		}
+		const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		const QNetworkReply::NetworkError err = reply->error();
+		const QString errStr = reply->errorString();
+		reply->deleteLater();
+
+		if (err == QNetworkReply::NoError && status == 200) {
+			emit webSocketSettingsSynced(
+				true, QStringLiteral("Synced OBS WebSocket port %1 to StreamBeast").arg(port));
+		} else {
+			emit webSocketSettingsSynced(
+				false, QStringLiteral("Failed to sync WebSocket settings: %1 (HTTP %2)")
+					       .arg(errStr.isEmpty() ? QStringLiteral("Network error") : errStr)
+					       .arg(status));
 		}
 	});
 }

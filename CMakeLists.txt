@@ -64,6 +64,7 @@ if(BUILD_PLUGIN)
     ${CMAKE_PROJECT_NAME}
     PRIVATE
       src/plugin-main.cpp
+      src/brand-theme.hpp
       src/switcher-core.cpp
       src/switcher-core.hpp
       src/clip-player.cpp
@@ -84,6 +85,7 @@ if(BUILD_PLUGIN)
       src/third_party/qrcodegen/qrcodegen.hpp
       src/switcher-dock.cpp
       src/switcher-dock.hpp
+      src/resources.qrc
   )
 
   set_target_properties_plugin(${CMAKE_PROJECT_NAME} PROPERTIES OUTPUT_NAME ${_name})

@@ -10,6 +10,7 @@ the Free Software Foundation; either version 2 of the License, or
 
 #include "setup-wizard.hpp"
 
+#include "brand-theme.hpp"
 #include "qr-code-widget.hpp"
 #include "switcher-core.hpp"
 
@@ -29,7 +30,9 @@ the Free Software Foundation; either version 2 of the License, or
 #include <QListWidget>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QRandomGenerator>
 #include <QSignalBlocker>
+#include <QSpinBox>
 #include <QStackedWidget>
 #include <QTimer>
 #include <QUrl>
@@ -59,6 +62,8 @@ constexpr StepInfo kSteps[] = {
 	 "Scan the QR codes with your phone camera to fill in your camera app and open OBS "
 	 "Remote."},
 	{"BRB scene", "Fallback / BRB scene", "What viewers see while your mobile connection is down."},
+	{"WebSocket", "OBS WebSocket Server",
+	 "Activate OBS's built-in WebSocket server and configure its port and password."},
 	{"Review", "Review & apply", "Check what will be created in OBS, then click Finish."},
 };
 
@@ -86,7 +91,8 @@ QLabel *makeWarningLabel(const QString &text, QWidget *parent)
 SetupWizardDialog::SetupWizardDialog(StreamBeastAuthClient *authClient, const QString &apiBaseUrl,
 				     const QString &accountUsername, const QString &obsRemoteToken,
 				     const QString &existingStreamKey, const QString &existingRegionId,
-				     const QString &existingClipDir, QWidget *parent)
+				     const QString &existingClipDir, const ObsWebSocketConfig &existingWebSocket,
+				     QWidget *parent)
 	: QDialog(parent),
 	  authClient_(authClient),
 	  apiBaseUrl_(QString::fromStdString(normalizeApiBaseUrl(apiBaseUrl.toStdString()))),
@@ -94,9 +100,13 @@ SetupWizardDialog::SetupWizardDialog(StreamBeastAuthClient *authClient, const QS
 	  obsRemoteToken_(obsRemoteToken.trimmed()),
 	  streamKey_(existingStreamKey.trimmed()),
 	  initialRegionId_(existingRegionId.trimmed()),
-	  clipDirectory_(existingClipDir.trimmed())
+	  clipDirectory_(existingClipDir.trimmed()),
+	  initialWebSocket_(existingWebSocket)
 {
+	setObjectName(QStringLiteral("streambeastWizard"));
 	setWindowTitle(QStringLiteral("StreamBeast IRL — Setup Wizard"));
+	setWindowIcon(brandAppIcon());
+	setStyleSheet(brandStylesheet());
 	setMinimumSize(820, 580);
 	setModal(true);
 
@@ -132,17 +142,35 @@ void SetupWizardDialog::buildUi()
 	body->setContentsMargins(0, 0, 0, 0);
 	body->setSpacing(0);
 
-	// Left: clickable step list
-	stepList_ = new QListWidget(this);
-	stepList_->setFixedWidth(180);
+	// Left: brand header + clickable step list
+	auto *sidebar = new QFrame(this);
+	sidebar->setFixedWidth(196);
+	sidebar->setStyleSheet(
+		QStringLiteral("QFrame { background-color: #18181B; border-right: 1px solid #27272A; }"));
+	auto *sidebarLayout = new QVBoxLayout(sidebar);
+	sidebarLayout->setContentsMargins(10, 14, 10, 12);
+	sidebarLayout->setSpacing(10);
+
+	auto *brandRow = new QHBoxLayout();
+	brandRow->setContentsMargins(4, 0, 4, 4);
+	brandRow->setSpacing(8);
+	brandRow->addWidget(makeBrandLogoLabel(28, sidebar));
+	auto *brandLabel = new QLabel(brandWordmarkHtml(), sidebar);
+	brandLabel->setTextFormat(Qt::RichText);
+	brandLabel->setStyleSheet(QStringLiteral("QLabel { font-size: 14px; border: none; }"));
+	brandRow->addWidget(brandLabel, 1);
+	sidebarLayout->addLayout(brandRow);
+
+	stepList_ = new QListWidget(sidebar);
 	stepList_->setFrameShape(QFrame::NoFrame);
 	stepList_->setFocusPolicy(Qt::NoFocus);
 	stepList_->setStyleSheet(
-		QStringLiteral("QListWidget { padding: 16px 8px; background: palette(alternate-base); }"
-			       "QListWidget::item { padding: 9px 10px; border-radius: 6px; margin-bottom: 2px; }"
-			       "QListWidget::item:selected { background: palette(highlight); "
-			       "color: palette(highlighted-text); font-weight: 700; }"
-			       "QListWidget::item:disabled { color: palette(mid); }"));
+		QStringLiteral("QListWidget { background: transparent; border: none; padding: 2px 0; }"
+			       "QListWidget::item { padding: 9px 10px; border-radius: 6px; margin-bottom: 3px; "
+			       "color: #A1A1AA; font-weight: 600; }"
+			       "QListWidget::item:hover { background: #27272A; color: #FAFAFA; }"
+			       "QListWidget::item:selected { background: #FF5E1A; color: #FAFAFA; font-weight: 700; }"
+			       "QListWidget::item:disabled { color: #52525B; }"));
 	for (int i = 0; i < StepCount; ++i) {
 		stepList_->addItem(QString::fromUtf8(kSteps[i].navLabel));
 	}
@@ -151,7 +179,8 @@ void SetupWizardDialog::buildUi()
 			goToStep(row);
 		}
 	});
-	body->addWidget(stepList_);
+	sidebarLayout->addWidget(stepList_, 1);
+	body->addWidget(sidebar);
 
 	// Right: title + page content
 	auto *content = new QVBoxLayout();
@@ -173,6 +202,7 @@ void SetupWizardDialog::buildUi()
 	stack_->addWidget(buildSrtLocationPage());
 	stack_->addWidget(buildPhoneSetupPage());
 	stack_->addWidget(buildFallbackPage());
+	stack_->addWidget(buildWebSocketPage());
 	stack_->addWidget(buildReviewPage());
 	content->addWidget(stack_, 1);
 
@@ -189,6 +219,7 @@ void SetupWizardDialog::buildUi()
 	cancelBtn_ = new QPushButton(QStringLiteral("Cancel"), this);
 	backBtn_ = new QPushButton(QStringLiteral("Back"), this);
 	nextBtn_ = new QPushButton(QStringLiteral("Next"), this);
+	nextBtn_->setProperty("brandRole", QStringLiteral("primary"));
 	nextBtn_->setDefault(true);
 	nextBtn_->setMinimumWidth(150);
 
@@ -233,6 +264,7 @@ QWidget *SetupWizardDialog::buildSignInPage()
 	cardLayout->addWidget(authDetailLabel_);
 
 	authSignInBtn_ = new QPushButton(QStringLiteral("Sign in with StreamBeast"), card);
+	authSignInBtn_->setProperty("brandRole", QStringLiteral("primary"));
 	authSignInBtn_->setMinimumHeight(36);
 	connect(authSignInBtn_, &QPushButton::clicked, this, &SetupWizardDialog::onSignInButtonClicked);
 	cardLayout->addWidget(authSignInBtn_);
@@ -555,7 +587,92 @@ QWidget *SetupWizardDialog::buildFallbackPage()
 }
 
 // ---------------------------------------------------------------------------
-// Step 5: Review
+// Step 5: OBS WebSocket Server
+// ---------------------------------------------------------------------------
+
+QWidget *SetupWizardDialog::buildWebSocketPage()
+{
+	auto *page = new QWidget(this);
+	auto *layout = new QVBoxLayout(page);
+	layout->setContentsMargins(0, 0, 0, 0);
+	layout->setSpacing(10);
+
+	auto *box = new QGroupBox(QStringLiteral("OBS WebSocket Server"), page);
+	auto *boxLayout = new QVBoxLayout(box);
+	boxLayout->setSpacing(10);
+
+	wsEnabledCheck_ = new QCheckBox(QStringLiteral("Enable WebSocket Server"), box);
+	wsEnabledCheck_->setChecked(initialWebSocket_.enabled);
+	boxLayout->addWidget(wsEnabledCheck_);
+
+	wsOptionsContainer_ = new QWidget(box);
+	auto *form = new QFormLayout(wsOptionsContainer_);
+	form->setContentsMargins(20, 4, 0, 4);
+	form->setSpacing(8);
+
+	wsPortSpin_ = new QSpinBox(wsOptionsContainer_);
+	wsPortSpin_->setRange(1, 65535);
+	wsPortSpin_->setValue(initialWebSocket_.port > 0 ? initialWebSocket_.port : 4455);
+	form->addRow(QStringLiteral("Server Port:"), wsPortSpin_);
+
+	auto *passRow = new QHBoxLayout();
+	passRow->setSpacing(6);
+	wsPasswordEdit_ = new QLineEdit(wsOptionsContainer_);
+	wsPasswordEdit_->setEchoMode(QLineEdit::Password);
+	wsPasswordEdit_->setPlaceholderText(QStringLiteral("Enter server password (leave blank to disable auth)"));
+	wsPasswordEdit_->setText(QString::fromStdString(initialWebSocket_.password));
+
+	wsShowPassBtn_ = new QPushButton(QStringLiteral("Show"), wsOptionsContainer_);
+	wsShowPassBtn_->setCheckable(true);
+	connect(wsShowPassBtn_, &QPushButton::toggled, this, [this](bool shown) {
+		wsPasswordEdit_->setEchoMode(shown ? QLineEdit::Normal : QLineEdit::Password);
+		wsShowPassBtn_->setText(shown ? QStringLiteral("Hide") : QStringLiteral("Show"));
+	});
+
+	wsGenPassBtn_ = new QPushButton(QStringLiteral("Generate"), wsOptionsContainer_);
+	wsGenPassBtn_->setToolTip(QStringLiteral("Generate a random 16-character WebSocket password"));
+	connect(wsGenPassBtn_, &QPushButton::clicked, this, [this]() {
+		static const char kChars[] = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+		constexpr int kLen = 16;
+		QString generated;
+		generated.reserve(kLen);
+		auto *rng = QRandomGenerator::global();
+		for (int i = 0; i < kLen; ++i) {
+			generated.append(QChar::fromLatin1(kChars[rng->bounded(static_cast<int>(sizeof(kChars) - 1))]));
+		}
+		wsPasswordEdit_->setText(generated);
+		wsShowPassBtn_->setChecked(true);
+	});
+
+	passRow->addWidget(wsPasswordEdit_, 1);
+	passRow->addWidget(wsShowPassBtn_);
+	passRow->addWidget(wsGenPassBtn_);
+	form->addRow(QStringLiteral("Server Password:"), passRow);
+
+	wsOptionsContainer_->setEnabled(wsEnabledCheck_->isChecked());
+	connect(wsEnabledCheck_, &QCheckBox::toggled, wsOptionsContainer_, &QWidget::setEnabled);
+
+	boxLayout->addWidget(wsOptionsContainer_);
+	layout->addWidget(box);
+
+	layout->addWidget(makeHintLabel(
+		QStringLiteral("Saves to OBS's built-in WebSocket config (<b>obs-websocket/config.json</b>) and "
+			       "automatically syncs your port &amp; encrypted password to your StreamBeast account. "
+			       "Authentication is enabled automatically whenever a password is set."),
+		page));
+
+	layout->addWidget(makeWarningLabel(
+		QStringLiteral("Note: Restart OBS Studio after finishing the wizard for WebSocket Server changes to "
+			       "take effect. You can also view them anytime under <b>Tools &rarr; WebSocket Server "
+			       "Settings</b>."),
+		page));
+
+	layout->addStretch(1);
+	return page;
+}
+
+// ---------------------------------------------------------------------------
+// Step 6: Review
 // ---------------------------------------------------------------------------
 
 QWidget *SetupWizardDialog::buildReviewPage()
@@ -774,6 +891,25 @@ void SetupWizardDialog::refreshReviewUi()
 		rows << QStringLiteral("%1 No BRB scene").arg(skip);
 	}
 
+	const SetupWizardResult preview = resultData();
+	if (preview.configureWebSocket) {
+		if (preview.webSocketEnabled) {
+			const QString authText = preview.webSocketPassword.empty()
+							 ? QStringLiteral("no password")
+							 : QStringLiteral("password set");
+			rows << QStringLiteral("%1 OBS WebSocket Server: <b>Enabled</b> on port <b>%2</b> (%3) "
+					       "— synced to StreamBeast, <i>restart OBS to apply</i>")
+					.arg(ok)
+					.arg(preview.webSocketPort)
+					.arg(authText);
+		} else {
+			rows << QStringLiteral("%1 OBS WebSocket Server: <b>Disabled</b> — <i>restart OBS to apply</i>")
+					.arg(skip);
+		}
+	} else {
+		rows << QStringLiteral("%1 OBS WebSocket Server: Keep existing settings").arg(skip);
+	}
+
 	reviewLabel_->setText(rows.join(QStringLiteral("<br><br>")));
 }
 
@@ -938,6 +1074,16 @@ SetupWizardResult SetupWizardDialog::resultData() const
 	res.setupRandomClips = res.setupBrbScene && setupRandomClipsCheck_ && setupRandomClipsCheck_->isChecked();
 	if (res.setupRandomClips && clipDirEdit_) {
 		res.clipDirectory = clipDirEdit_->text().trimmed().toUtf8().toStdString();
+	}
+	if (wsEnabledCheck_ && wsPortSpin_ && wsPasswordEdit_) {
+		res.webSocketEnabled = wsEnabledCheck_->isChecked();
+		res.webSocketPort = wsPortSpin_->value();
+		res.webSocketPassword = wsPasswordEdit_->text().toUtf8().toStdString();
+
+		const bool changed = (res.webSocketEnabled != initialWebSocket_.enabled) ||
+				     (res.webSocketPort != initialWebSocket_.port) ||
+				     (res.webSocketPassword != initialWebSocket_.password);
+		res.configureWebSocket = changed || (res.webSocketEnabled && !initialWebSocket_.configExists);
 	}
 	return res;
 }

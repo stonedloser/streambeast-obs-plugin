@@ -285,6 +285,43 @@ static void test_auto_switch_to_live_on_srt_start()
 	d = engine.evaluate(snap, cfg);
 	assert(d.switchToSceneName.empty());
 	assert(d.healthBadge == "STANDBY");
+
+	// SRT goes offline then comes back live (even with low initial ramp-up bitrate and stalled local source)
+	// while sitting on another non-managed scene -> switches directly to Live scene
+	snap.apiIsLive = false;
+	snap.localMediaHealth = MediaHealth::Stalled;
+	snap.nowMs = 7000;
+	d = engine.evaluate(snap, cfg);
+	assert(d.switchToSceneName.empty());
+	assert(d.healthBadge == "STANDBY");
+
+	cfg.recoverDelayMs = 50; // Minimum 0.05s delay
+	snap.apiIsLive = true;
+	snap.apiBitrateKbps = 400; // Initial ramp-up below lowBitrateKbps
+	snap.apiQuality = "fair";
+	snap.nowMs = 11000; // Past 6000ms restart cooldown from t=4500
+	d = engine.evaluate(snap, cfg);
+	assert(d.switchToSceneName.empty());
+	assert(d.healthBadge == "RECOVERING");
+
+	snap.nowMs = 11050; // 50ms elapsed -> switches directly to Live scene
+	d = engine.evaluate(snap, cfg);
+	assert(d.switchToSceneName == "IRL Live");
+	assert(d.requestMediaRestart);
+	assert(d.healthBadge == "LIVE");
+}
+
+static void test_default_config_minimum_timings_and_hybrid_off_by_default()
+{
+	SwitcherConfig defaults;
+	assert(!defaults.useStreamBeastApi);
+	assert(!defaults.hideWelcomeScreen);
+	assert(defaults.autoSwitchToLiveOnSrtStart);
+	assert(defaults.dropDelayMs == 50);
+	assert(defaults.recoverDelayMs == 50);
+	assert(defaults.lowBitrateDelayMs == 50);
+	assert(defaults.mediaStallTimeoutMs == 1000);
+	assert(defaults.mediaRestartCooldownMs == 2000);
 }
 
 static void test_random_clip_selector()
@@ -407,6 +444,7 @@ int main()
 	test_low_bitrate_and_hysteresis();
 	test_safety_guards_and_local_only_mode();
 	test_auto_switch_to_live_on_srt_start();
+	test_default_config_minimum_timings_and_hybrid_off_by_default();
 	test_random_clip_selector();
 	test_obs_remote_token_and_sse();
 	test_oauth_callback_http_parser();

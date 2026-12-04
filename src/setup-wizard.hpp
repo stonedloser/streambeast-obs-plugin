@@ -22,12 +22,20 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QPushButton;
+class QSpinBox;
 class QStackedWidget;
 class QWidget;
 
 namespace streambeast {
 
 class QrCodeWidget;
+
+struct ObsWebSocketConfig {
+	bool configExists = false;
+	bool enabled = false;
+	int port = 4455;
+	std::string password;
+};
 
 struct SetupWizardResult {
 	bool installSrtSource = true;
@@ -37,6 +45,11 @@ struct SetupWizardResult {
 	bool setupBrbScene = true;
 	bool setupRandomClips = true;
 	std::string clipDirectory;
+
+	bool configureWebSocket = false;
+	bool webSocketEnabled = false;
+	int webSocketPort = 4455;
+	std::string webSocketPassword;
 };
 
 class SetupWizardDialog : public QDialog {
@@ -46,7 +59,8 @@ public:
 	explicit SetupWizardDialog(StreamBeastAuthClient *authClient, const QString &apiBaseUrl,
 				   const QString &accountUsername, const QString &obsRemoteToken,
 				   const QString &existingStreamKey, const QString &existingRegionId,
-				   const QString &existingClipDir, QWidget *parent = nullptr);
+				   const QString &existingClipDir, const ObsWebSocketConfig &existingWebSocket,
+				   QWidget *parent = nullptr);
 	~SetupWizardDialog() override = default;
 
 	SetupWizardResult resultData() const;
@@ -67,6 +81,7 @@ private:
 		StepSrtLocation,
 		StepPhoneSetup,
 		StepFallback,
+		StepWebSocket,
 		StepReview,
 		StepCount,
 	};
@@ -76,6 +91,7 @@ private:
 	QWidget *buildSrtLocationPage();
 	QWidget *buildPhoneSetupPage();
 	QWidget *buildFallbackPage();
+	QWidget *buildWebSocketPage();
 	QWidget *buildReviewPage();
 	QWidget *buildSrtPhoneCard(QWidget *parent);
 	QWidget *buildObsRemotePhoneCard(QWidget *parent);
@@ -99,6 +115,7 @@ private:
 	QString streamKey_;
 	QString initialRegionId_;
 	QString clipDirectory_;
+	ObsWebSocketConfig initialWebSocket_;
 
 	// Frame / navigation
 	QListWidget *stepList_ = nullptr;
@@ -145,6 +162,14 @@ private:
 	QLineEdit *clipDirEdit_ = nullptr;
 	QPushButton *browseClipDirBtn_ = nullptr;
 	QLabel *clipWarningLabel_ = nullptr;
+
+	// WebSocket Server
+	QCheckBox *wsEnabledCheck_ = nullptr;
+	QWidget *wsOptionsContainer_ = nullptr;
+	QSpinBox *wsPortSpin_ = nullptr;
+	QLineEdit *wsPasswordEdit_ = nullptr;
+	QPushButton *wsShowPassBtn_ = nullptr;
+	QPushButton *wsGenPassBtn_ = nullptr;
 
 	// Review
 	QLabel *reviewLabel_ = nullptr;

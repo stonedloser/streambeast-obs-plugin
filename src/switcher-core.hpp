@@ -42,7 +42,7 @@ struct SwitcherConfig {
 	bool autoSwitchToLiveOnSrtStart = true;
 	bool autoReturnToLive = true;
 	bool autoRestartMediaSource = true;
-	bool useStreamBeastApi = true;
+	bool useStreamBeastApi = false;
 
 	std::string apiBaseUrl = "https://streambeast.app";
 	std::string streamKeyOverride;
@@ -53,14 +53,14 @@ struct SwitcherConfig {
 	std::string fallbackSceneName;
 	std::string lowBitrateSceneName;
 
-	int dropDelayMs = 4000;
-	int recoverDelayMs = 2500;
-	int mediaStallTimeoutMs = 3500;
+	int dropDelayMs = 50;
+	int recoverDelayMs = 50;
+	int mediaStallTimeoutMs = 1000;
 	int lowBitrateKbps = 800;
-	int lowBitrateDelayMs = 5000;
+	int lowBitrateDelayMs = 50;
 	int lowBitrateRecoverHysteresisKbps = 250;
 	int apiPollIntervalMs = 2500;
-	int mediaRestartCooldownMs = 6000;
+	int mediaRestartCooldownMs = 2000;
 
 	bool clipPlayerEnabled = false;
 	std::string clipSourceName;
@@ -72,6 +72,8 @@ struct SwitcherConfig {
 	bool obsRemoteEnabled = false;
 	std::string obsRemoteToken;
 	std::string accountUsername;
+
+	bool hideWelcomeScreen = false;
 };
 
 struct SignalSnapshot {
