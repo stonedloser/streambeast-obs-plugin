@@ -7,7 +7,7 @@ if(BUILD_PLUGIN)
   include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/common/bootstrap.cmake" NO_POLICY_SCOPE)
   project(${_name} VERSION ${_version})
 else()
-  project(streambeast-srt-switcher-tests VERSION 1.3.0 LANGUAGES CXX)
+  project(streambeast-srt-switcher-tests VERSION 1.4.0 LANGUAGES CXX)
 endif()
 
 option(ENABLE_FRONTEND_API "Use obs-frontend-api for UI functionality" ON)
