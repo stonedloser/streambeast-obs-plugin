@@ -327,10 +327,10 @@ QWidget *SwitcherDock::buildWelcomePage()
 	logoRow->addStretch(1);
 	cardLayout->addLayout(logoRow);
 
-	auto *titleLabel = new QLabel(
-		QStringLiteral("Welcome to ") + brandWordmarkHtml() +
-			QStringLiteral(" <span style='color:#A1A1AA; font-weight:700;'>IRL</span>"),
-		card);
+	auto *titleLabel =
+		new QLabel(QStringLiteral("Welcome to ") + brandWordmarkHtml() +
+				   QStringLiteral(" <span style='color:#A1A1AA; font-weight:700;'>IRL</span>"),
+			   card);
 	titleLabel->setTextFormat(Qt::RichText);
 	titleLabel->setAlignment(Qt::AlignCenter);
 	titleLabel->setWordWrap(true);
@@ -757,7 +757,8 @@ void SwitcherDock::buildAutoSceneSettings(QWidget *settingsPage, QVBoxLayout *se
 	stallTimeoutSpin_->setRange(1.0, 30.0);
 	stallTimeoutSpin_->setSingleStep(0.5);
 	stallTimeoutSpin_->setSuffix(QStringLiteral(" s"));
-	stallTimeoutSpin_->setToolTip(QStringLiteral("How long frames can stay frozen before treating the feed as stalled"));
+	stallTimeoutSpin_->setToolTip(
+		QStringLiteral("How long frames can stay frozen before treating the feed as stalled"));
 
 	restartCooldownSpin_ = new QDoubleSpinBox(timingBox);
 	restartCooldownSpin_->setDecimals(2);
@@ -842,12 +843,12 @@ void SwitcherDock::buildObsRemoteTab(QTabWidget *tabs)
 	guideLabel->setStyleSheet(QStringLiteral("QLabel { font-size: 11px; }"));
 	setupGuideLayout->addWidget(guideLabel);
 
-	auto *remoteDashboardLink = new QLabel(
-		QStringLiteral("Control OBS from your browser or phone: "
-			       "<a href='https://streambeast.app/tools/obs-remote' "
-			       "style='color:#FF5E1A; text-decoration:none; font-weight:600;'>"
-			       "https://streambeast.app/tools/obs-remote</a>"),
-		setupGuideBox);
+	auto *remoteDashboardLink =
+		new QLabel(QStringLiteral("Control OBS from your browser or phone: "
+					  "<a href='https://streambeast.app/tools/obs-remote' "
+					  "style='color:#FF5E1A; text-decoration:none; font-weight:600;'>"
+					  "https://streambeast.app/tools/obs-remote</a>"),
+			   setupGuideBox);
 	remoteDashboardLink->setTextFormat(Qt::RichText);
 	remoteDashboardLink->setTextInteractionFlags(Qt::TextBrowserInteraction);
 	remoteDashboardLink->setOpenExternalLinks(true);
@@ -2789,9 +2790,10 @@ void SwitcherDock::applySetupWizardResult(const SetupWizardResult &result)
 	}
 
 	if (result.webSocketEnabled && !config_.obsRemoteToken.empty()) {
-		obsRemoteClient_->syncWebSocketSettings(
-			QString::fromStdString(config_.apiBaseUrl), QString::fromStdString(config_.obsRemoteToken),
-			result.webSocketPort, QString::fromStdString(result.webSocketPassword));
+		obsRemoteClient_->syncWebSocketSettings(QString::fromStdString(config_.apiBaseUrl),
+							QString::fromStdString(config_.obsRemoteToken),
+							result.webSocketPort,
+							QString::fromStdString(result.webSocketPassword));
 	}
 
 	engine_.reset();

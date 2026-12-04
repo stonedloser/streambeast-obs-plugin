@@ -595,8 +595,8 @@ SwitcherDecision SrtSwitcherEngine::evaluate(const SignalSnapshot &snap, const S
 		} else {
 			decision.desiredRole = TargetSceneRole::None;
 			decision.healthBadge = "RECOVERING";
-			decision.statusSummary =
-				"SRT went live — switching to Live in " + formatRemainingSec(cfg.recoverDelayMs - elapsed);
+			decision.statusSummary = "SRT went live — switching to Live in " +
+						 formatRemainingSec(cfg.recoverDelayMs - elapsed);
 		}
 		return decision;
 	}

@@ -894,9 +894,8 @@ void SetupWizardDialog::refreshReviewUi()
 	const SetupWizardResult preview = resultData();
 	if (preview.configureWebSocket) {
 		if (preview.webSocketEnabled) {
-			const QString authText = preview.webSocketPassword.empty()
-							 ? QStringLiteral("no password")
-							 : QStringLiteral("password set");
+			const QString authText = preview.webSocketPassword.empty() ? QStringLiteral("no password")
+										   : QStringLiteral("password set");
 			rows << QStringLiteral("%1 OBS WebSocket Server: <b>Enabled</b> on port <b>%2</b> (%3) "
 					       "— synced to StreamBeast, <i>restart OBS to apply</i>")
 					.arg(ok)

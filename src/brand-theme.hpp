@@ -41,9 +41,8 @@ inline QLabel *makeBrandLogoLabel(int sizePx, QWidget *parent = nullptr)
 
 inline QString brandWordmarkHtml()
 {
-	return QStringLiteral(
-		"<span style='color:#FF5E1A; font-weight:900; letter-spacing:0.5px;'>STREAM</span>"
-		"<span style='color:#FAFAFA; font-weight:900; letter-spacing:0.5px;'>BEAST</span>");
+	return QStringLiteral("<span style='color:#FF5E1A; font-weight:900; letter-spacing:0.5px;'>STREAM</span>"
+			      "<span style='color:#FAFAFA; font-weight:900; letter-spacing:0.5px;'>BEAST</span>");
 }
 
 inline QString brandStylesheet()
